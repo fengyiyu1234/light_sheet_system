@@ -49,6 +49,7 @@ MMcodeOrcaV2/
     focusAtDepth.m                    focus used at one depth (segment > tile > default)
     focusSegments.m                   focus of one tile/color over start..end, as segments
     focusEditor.m                     Focus editor window (one bar per color, set focus by depth)
+    shortcutKeys.m                    shortcut keys for tile start/end (J/K depth, 1-6 step, S/E, N); edit to change keys
 AfgCode/          Tektronix AFG3022 (afg) + Siglent SDG1022X (afg2): connect, DC, ramp
 OBISgeneral/      OBIS laser: init, on/off, set/check power, disconnect
 FilterWheel/      detection filter wheel: init, get/set position

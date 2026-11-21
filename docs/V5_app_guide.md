@@ -73,11 +73,40 @@ Keyboard shortcuts (2026-11-09; `UIFigureKeyPress` → `stageKeyPress`, `keyMove
   (`app.imagingBusy`, since 2026-11-20).
 - Nothing happens while the focus is in an edit field, drop-down, table, check box etc.
   (the key belongs to that control), or with Shift/Ctrl/Alt. Click on an empty part of the
-  window first. Depth (Y) has no key.
+  window first. (Since 2026-11-20 depth has keys, see below.)
 - The same checks as the buttons apply (status lamp green: no move; Paint step < 40 µm: warning).
 - The old shortcuts (`a`/`d` tile, `w`/`s` checkpoint, `i`/`o` depth, `k`/`l` save start/end,
   `space` save checkpoints, `←`/`→` detection lens) were switched off on 2026-11-03 and are
   still off; this list was not updated then.
+
+Shortcut keys for the start/end of each tile (2026-11-20; keys in `selfmade/shortcutKeys.m`,
+`stageKeyPress` → `runShortcut`, `saveAndNextTile`, `showKeyStatus`). Same windows, same rules
+as the arrow keys (dropped while a key action runs, ignored during imaging, with
+Shift/Ctrl/Alt or with the focus in a field / drop-down / the tile table):
+
+| Key | Hand | Action |
+|---|---|---|
+| `1` `2` `3` `4` `5` `6` | left | Depth step 1 mm / 500 / 200 / 100 / 50 / 10 µm (sets the Depth drop-down) |
+| `S` | left | **save** next to start (stage depth → start), = `saveButton_3Pushed` |
+| `E` | left | **save** next to end, = `saveButton_4Pushed` (end must be > start + 5 µm, else the old message) |
+| `J` | right | Close to camera (`Button_5Pushed`, Y − step; at the Min Z limit: beep, no move) |
+| `K` | right | Away from camera (`Button_6Pushed`, Y + step) |
+| `N` | right | **save checkpoints** for this tile, then move to the next tile (as move to tile + 1) and set the depth step to 1 mm. Refused (beep) unless both start and end were saved on this tile (`startSavedTile` / `endSavedTile`, set by the save buttons and S/E; reset by create scan pattern and import tiles), so the previous tile's values left in the fields are not saved by mistake. On the last tile: saves and stays |
+
+- Result of every shortcut: in the **Live View title** (`Live View | tile 5/32 | step 200um | Y … |
+  start … | end … | <result>`; start/end show `-` until saved on this tile), in the bold status line
+  under save checkpoints in panel 3 (`app.KeyStatusLabel`), and as `[key] …` in the command window.
+- The key list is at the bottom of panel 2. Since 2026-11-21 the key is also written on the
+  button it replaces (`applyLayout`, from the table in `shortcutKeys.m`): **Close to camera [J]**,
+  **Away from camera [K]**, start/end **save [S]** / **save [E]**, **save checkpoints [N]**
+  (tooltip: + next tile), depth step label **Depth 1-6** (tooltip with the steps).
+  To change keys, edit the table and the hint lines in `shortcutKeys.m` (no `.mlapp` edit) and
+  restart the app; the button labels follow.
+- Since 2026-11-21, after move to tile (spinner, click on a tile-table row incl. Cancel / the
+  current tile, `N` key) the **Live View comes to the front with the keyboard focus**
+  (`focusLiveView`, only if it is open), so the keys work at once. Not after a failed move
+  (warning box).
+- The Focus editor window has no key handler (click the Live View or the main window first).
 
 ## 3. Multi-tile imaging workflow
 

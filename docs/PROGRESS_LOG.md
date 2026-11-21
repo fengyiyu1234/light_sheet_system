@@ -6,6 +6,106 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-11-21: keyboard focus to the Live View after move to tile
+
+Request: after a click in the tile table or the move-to-tile spinner the keys did nothing (the
+control kept the focus); move the focus to the Live View automatically.
+
+- `.mlapp`: new public method `focusLiveView` (`figure(app.f)` if the Live View is open; `focus()`
+  is R2022a, not used). Called at the end of `movetotileSpinnerValueChanged` (only after the
+  stage was moved, not on the warning-box paths), so also after a tile-table row (Move) and the
+  `N` key; `selectTileFromTable` also calls it for Cancel and for a click on the current tile.
+  Imaging code and the 640 nm Analog mode untouched.
+- Docs: `V5_app_guide.md` section 2.
+- Backup: `_archive/MMcodeOrcaV2/LightSheetControl_before_focus_liveview.mlapp`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_focus_liveview.md`.
+- Checks (R2026b): 71/71 blocks + startup verbatim; only `code` spliced in `appModel.mat`
+  (`appData` identical); changed: `movetotileSpinnerValueChanged` + editable section; diff of
+  `document.xml` = only the planned lines; checkcode 376 -> 376 (3 ALIGN moved);
+  `minimumSupportedMATLABRelease` R2018a; zip entry order kept. Guard test: `app.f` = [] /
+  closed figure -> nothing, open figure -> becomes the current figure.
+- **Not tested on the microscope.** To check there: after choosing a tile in the table / spinner,
+  press J/K at once without clicking: the stage moves.
+
+---
+
+## 2026-11-21: shortcut keys shown on the buttons; review of the 2026-11-20 shortcut change
+
+Request: review yesterday's shortcut keys; show the key on the matching button (otherwise
+forgotten).
+
+- `selfmade/shortcutKeys.m`: 4th output `map` (the key table); keys unchanged.
+- `selfmade/applyLayout.m`: new section at the end of the layout writes the key from the table on
+  the buttons: `Button_5` "Close to camera / [J]", `Button_6` "Away from camera / [K]" (two lines),
+  `saveButton_3` / `saveButton_4` "save [S]" / "save [E]" (55 -> 72 px wide),
+  `savecheckpointsButton` "save checkpoints [N]" (130 -> 160 px, tooltip: then next tile;
+  skip tiles moved 30 px right), depth step label "Depth 1-6" (label and drop-down tooltip
+  "1=1mm 2=500um ..."). Local function `keyOf`. A key removed from the table leaves the
+  button text as before. Tooltip: R2018b, OK for R2019a.
+- `.mlapp` not changed. Review of the 2026-11-20 code: no bug found in `stageKeyPress` /
+  `runShortcut` / `saveAndNextTile` / `showKeyStatus`; usage notes: after a click in the tile
+  table or the move-to-tile spinner the keyboard focus stays there and the keys do nothing until
+  an empty spot (or the Live View) is clicked; a warning msgbox (e.g. E below start) takes the
+  focus too; numpad digits are not mapped.
+- Docs: `V5_app_guide.md` section 2.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/{applyLayout,shortcutKeys}_before_key_labels.m`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_key_labels.md`.
+- Checks (R2026b): checkcode applyLayout / shortcutKeys 0 messages; files ASCII. Layout demo
+  (createComponents of the app on a stand-in object, no hardware, then applyLayout): texts as
+  above, screenshot: all labels fit, nothing overlaps.
+- **Not tested on the microscope.**
+
+---
+
+## 2026-11-20: shortcut keys for tile start/end (J/K depth, 1-6 step, S/E save, N save + next tile)
+
+Request: samples often have 30+ tiles with different z lengths; finding start/end of every tile
+by clicking is very tiring. Bind depth move, depth step, save start/end and save checkpoints to
+keys, left and right hand together, and save + move to the next tile with one key. Workflow:
+new tile -> step 1 mm -> towards camera -> 50-200 um near the edge -> save start -> 1 mm ->
+away -> fine search -> save end -> save checkpoints.
+
+- New `selfmade/shortcutKeys.m`: key table (left hand `1`..`6` = depth step 1 mm, 500, 200, 100,
+  50, 10 um, `S` save start, `E` save end; right hand `J` close to camera, `K` away from camera,
+  `N` save checkpoints + next tile), hint lines for panel 2, depth step after `N` (1 mm).
+  Keys can be changed there without editing the app.
+- `.mlapp`:
+  - `stageKeyPress`: plain keys from `shortcutKeys` go to the new `runShortcut` (same busy flag:
+    keys pressed during an action are dropped; same focus / modifier / imaging checks as the
+    arrows). Arrow keys unchanged.
+  - New public methods `runShortcut` (calls `Inout_stepDropDownValueChanged`, `Button_5Pushed`
+    (with the Min Z check first, to report it), `Button_6Pushed`, `saveButton_3Pushed`,
+    `saveButton_4Pushed`), `saveAndNextTile` (refuses unless start and end were saved on this
+    tile; `savecheckpointsButtonPushed`; then spinner + 1 and `movetotileSpinnerValueChanged`;
+    depth step 1 mm), `showKeyStatus` (Live View title, status label, command window).
+  - Properties: private `startSavedTile`, `endSavedTile`, `checkpointSavedTile`; public
+    `KeyStatusLabel`.
+  - One line added at the end of `saveButton_3Pushed`, `saveButton_4Pushed` (tile of the last
+    save) and `savecheckpointsButtonPushed` (the save worked); `createscanpatterncenterButtonPushed`
+    and `importTiles` reset `startSavedTile` / `endSavedTile`; `UIFigureKeyPress` comment only.
+    Imaging code and the 640 nm Analog mode untouched.
+- `selfmade/applyLayout.m`: key list (3 lines) at the bottom of panel 2; status line
+  `app.KeyStatusLabel` under save checkpoints in panel 3; focus buttons, info label and tile table
+  moved down 26 px (table 26 px shorter).
+- Docs: `V5_app_guide.md` section 2 (shortcut table), README file list.
+- Backup: `_archive/MMcodeOrcaV2/LightSheetControl_before_shortcut_keys.mlapp`,
+  `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_shortcut_keys.m`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_shortcut_keys.md`,
+  `_archive/README_before_shortcut_keys.md`.
+- Checks (R2026b): 71/71 blocks + startup verbatim; only `code` replaced in `appModel.mat`
+  (`appData` identical); diff of `document.xml` = only the planned lines; checkcode 376 -> 376
+  (3 ALIGN moved); applyLayout / shortcutKeys 0 messages; `minimumSupportedMATLABRelease` R2018a.
+  Mock test (stage mock, 3 tiles, key events) 26/26: steps 1/4/5/3/6, J/K move Y by the step,
+  S/E save, N refused without S/E (also on the next tile, where the old values are still in the
+  fields) and with only S, N saves the tile and moves to the next one with step 1 mm, E below
+  start not saved, Min Z blocks J, Shift/edit-field focus/unmapped key/imaging ignored, N on the
+  last tile saves and stays, up arrow still X - step. Screenshot: both labels fit.
+- **Not tested on the microscope.** To check there: the keys work in the Live View while it runs
+  (the title shows the result); `J` really moves towards the camera; `N` moves to the next tile;
+  number keys on the number row (not the numpad) change the step.
+
+---
+
 ## 2026-11-20: Focus editor follows tile / wavelength; click a tile-table row to go to that tile
 
 Request: the Focus editor works on the current tile (move to tile) and wavelength, but did not

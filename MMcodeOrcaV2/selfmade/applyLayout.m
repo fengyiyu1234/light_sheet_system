@@ -266,6 +266,11 @@ put(app.StatusLampLabel, p2, [184 T-496 40 22]);
 put(app.StatusLamp,      p2, [226 T-495 20 20]);
 put(app.GreensignalwillblockmotionexceptinzaxisLabel, p2, [6 T-524 240 22]);
 app.GreensignalwillblockmotionexceptinzaxisLabel.Text = 'Green: only depth moves allowed';
+% (2026-11-20) list of the shortcut keys for the start/end of each tile (the keys and these
+% lines are in selfmade/shortcutKeys.m; stageKeyPress / runShortcut in the app)
+[~, keyHint] = shortcutKeys('');
+uilabel(p2, 'Position', [6 4 240 44], 'Text', keyHint, 'FontSize', 9, ...
+    'VerticalAlignment', 'top', 'FontColor', [0.15 0.15 0.5]);
 
 %% 3 z bounds and focus per tile (full height, as wide as possible: many tiles)
 put(app.movetotileSpinnerLabel, p3, [6 T3-30 70 22]);
@@ -275,17 +280,17 @@ put(app.movetotileSpinner,      p3, [80 T3-30 70 22]);
 put(app.DeepLabel_2,                  p3, [6 T3-62 104 22]);
 put(app.startofeachtileEditFieldLabel, p3, [108 T3-62 30 22]);
 put(app.startofeachtileEditField,     p3, [140 T3-62 65 22]);
-put(app.saveButton_3,                 p3, [212 T3-62 55 22]);
+put(app.saveButton_3,                 p3, [212 T3-62 72 22]);   % (2026-11-21) 55 -> 72: "save [S]"
 put(app.SurfaceLabel,                 p3, [6 T3-92 104 22]);
 put(app.endofeachtileEditFieldLabel,  p3, [108 T3-92 30 22]);
 put(app.endofeachtileEditField,       p3, [140 T3-92 65 22]);
-put(app.saveButton_4,                 p3, [212 T3-92 55 22]);
+put(app.saveButton_4,                 p3, [212 T3-92 72 22]);
 app.DeepLabel_2.Text = 'Close to camera';
 app.startofeachtileEditFieldLabel.Text = 'start';
 app.SurfaceLabel.Text = 'Away from camera';
 app.endofeachtileEditFieldLabel.Text = 'end';
-put(app.savecheckpointsButton, p3, [6 T3-126 130 26]);
-put(app.skiptilesButton,       p3, [142 T3-126 100 26]);
+put(app.savecheckpointsButton, p3, [6 T3-126 160 26]);   % (2026-11-21) 130 -> 160: "[N]"
+put(app.skiptilesButton,       p3, [172 T3-126 100 26]);
 % (2026-11-20) Tile States box and label hidden: the tile table below shows the tiles. The
 % box still holds the status text: start image all tiles checks that its first line ends
 % with "Yes" (all tiles saved), so it is only hidden, not removed.
@@ -295,20 +300,63 @@ app.TileStatesTextArea.Visible = 'off';
 % current wavelength (setTileFocus / clearTileFocus in the app), the Focus editor window
 % (focus by depth inside the current tile, selfmade/focusEditor.m), and the tile table
 % (filled by refreshTileTable: start/end depth and the focus of each color per tile)
-uibutton(p3, 'Text', 'Set tile focus', 'Position', [6 T3-160 130 26], ...
+% (2026-11-20) status line of the shortcut keys (showKeyStatus in the app; also shown in the
+% Live View title); the rows below moved down by 26 px
+app.KeyStatusLabel = uilabel(p3, 'Position', [6 T3-152 412 22], 'FontSize', 11, ...
+    'FontWeight', 'bold', 'FontColor', [0.15 0.15 0.5], ...
+    'Text', 'Keys: J/K depth, 1-6 step, S/E save start/end, N save tile + next (list in panel 2)');
+uibutton(p3, 'Text', 'Set tile focus', 'Position', [6 T3-186 130 26], ...
     'ButtonPushedFcn', @(src, event) setTileFocus(app));
-uibutton(p3, 'Text', 'Tile focus = default', 'Position', [142 T3-160 150 26], ...
+uibutton(p3, 'Text', 'Tile focus = default', 'Position', [142 T3-186 150 26], ...
     'ButtonPushedFcn', @(src, event) clearTileFocus(app));
-uibutton(p3, 'Text', 'Focus editor', 'Position', [298 T3-160 120 26], ...
+uibutton(p3, 'Text', 'Focus editor', 'Position', [298 T3-186 120 26], ...
     'ButtonPushedFcn', @(src, event) focusEditor(app));
-app.TileFocusInfo = uilabel(p3, 'Position', [6 T3-188 412 22], ...
+app.TileFocusInfo = uilabel(p3, 'Position', [6 T3-214 412 22], ...
     'Text', 'Focus of the current tile and wavelength (Obj lens)');
-app.TileTable = uitable(p3, 'Position', [6 48 412 T3-192-48], ...
+app.TileTable = uitable(p3, 'Position', [6 48 412 T3-218-48], ...
     'ColumnName', {'#'; 'Start'; 'End'; '488'; '561'; '640'; '730'}, 'RowName', {}, ...
     'ColumnWidth', {30, 58, 58, 62, 62, 62, 62}, 'FontSize', 11, 'Data', cell(0, 7), ...   % # = tile
     'CellSelectionCallback', @(src, event) selectTileFromTable(app, event));   % click a row: go to that tile
 put(app.importtilesButton, p3, [6 12 110 28]);
 put(app.exporttilesButton, p3, [122 12 110 28]);
+
+%% (2026-11-21) shortcut keys written on the buttons they replace (keys from
+% selfmade/shortcutKeys.m, so a changed key shows up here after a restart of the app)
+[~, ~, ~, keyMap] = shortcutKeys('');
+k = keyOf(keyMap, 'close');
+if ~isempty(k)
+    app.Button_5.Text = {'Close to camera'; ['[' k ']']};
+end
+k = keyOf(keyMap, 'away');
+if ~isempty(k)
+    app.Button_6.Text = {'Away from camera'; ['[' k ']']};
+end
+k = keyOf(keyMap, 'save_start');
+if ~isempty(k)
+    app.saveButton_3.Text = ['save [' k ']'];
+end
+k = keyOf(keyMap, 'save_end');
+if ~isempty(k)
+    app.saveButton_4.Text = ['save [' k ']'];
+end
+k = keyOf(keyMap, 'next_tile');
+if ~isempty(k)
+    app.savecheckpointsButton.Text = ['save checkpoints [' k ']'];
+    app.savecheckpointsButton.Tooltip = ['Key ' k ': save checkpoints, then move to the next tile ' ...
+        '(only after start and end were saved on this tile)'];
+end
+isStep = startsWith(keyMap(:, 2), 'step:');
+if any(isStep)
+    stepKeys = upper(keyMap(isStep, 1));
+    stepTip = strjoin(strcat(stepKeys, '=', strrep(keyMap(isStep, 2), 'step:', '')), '  ');
+    if isscalar(stepKeys)
+        app.Inout_stepDropDownLabel.Text = ['Depth ' stepKeys{1}];
+    else
+        app.Inout_stepDropDownLabel.Text = ['Depth ' stepKeys{1} '-' stepKeys{end}];
+    end
+    app.Inout_stepDropDownLabel.Tooltip = ['Keys: ' stepTip];
+    app.Inout_stepDropDown.Tooltip = ['Keys: ' stepTip];
+end
 
 %% the two old panels are empty now
 app.TakingimagesonMbyNtileswithzstacksPanel.Visible = 'off';
@@ -338,4 +386,13 @@ end
 function put(h, parent, pos)
 h.Parent = parent;
 h.Position = pos;
+end
+
+function k = keyOf(keyMap, action)
+% (2026-11-21) upper-case key of a shortcut action in the shortcutKeys table, '' if none
+k = '';
+i = find(strcmp(keyMap(:, 2), action), 1);
+if ~isempty(i)
+    k = upper(keyMap{i, 1});
+end
 end
