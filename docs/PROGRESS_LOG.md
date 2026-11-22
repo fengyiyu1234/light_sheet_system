@@ -6,6 +6,113 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-11-21: Live View keeps the keyboard focus while it is open
+
+Request: while the Live View is open, it should be the current window by default (keys go there).
+
+- `.mlapp`:
+  - `EnableCamButtonPushed`: `focusLiveView(app)` after `magnify()` (the new Live View gets the focus).
+  - `focusLiveView(app)` added as the first line of `ButtonPushed`, `Button_2/3/4Pushed` (stage
+    arrows), `Button_5Pushed`, `Button_6Pushed` (close / away), `Updown/Inout/Leftright_stepDropDownValueChanged`,
+    `saveButton_3Pushed`, `saveButton_4Pushed`, `savecheckpointsButtonPushed`. First line, so a
+    warning box opened by the callback comes on top of the Live View. These callbacks are called
+    elsewhere only by the key handlers (`stageKeyPress`, `runShortcut`, `saveAndNextTile`), not by imaging.
+  - `focusLiveView`: returns at once while Paint is on and the Painting View is open (same place on
+    the screen; the arrows then do Paint moves).
+  - Not added to edit fields, tables, sliders, galvo / lens / other buttons (typing in a field must
+    keep the focus). Imaging code and the 640 nm Analog mode untouched.
+- Docs: `V5_app_guide.md` section 2.
+- Backup: `_archive/MMcodeOrcaV2/LightSheetControl_before_focus_default.mlapp`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_focus_default.md`.
+- Checks (R2026b): 60/60 blocks + startup verbatim; only `code` spliced (`appData` identical);
+  changed: the 13 callbacks above + editable section (`focusLiveView`); diff of `document.xml` =
+  only the planned lines; checkcode 308 -> 308 (3 ALIGN moved); `minimumSupportedMATLABRelease`
+  R2018a. Test of the new `focusLiveView` (code taken from the edited app, stand-in figures) 5/5:
+  Live View open -> current figure; Paint on + Painting View open -> unchanged; Paint on but its
+  window closed -> Live View; Live View closed / never opened -> nothing.
+- **Not tested on the microscope.** To check there: Enable Camera, then press keys without
+  clicking (Live View should have them); click Close to camera / save / a step drop-down in the
+  main window, then press `J` at once: the stage moves. A warning box (e.g. save end below
+  start) must still be visible on top.
+
+---
+
+## 2026-11-21: fix: keys did nothing in the Live View (magnify overwrote KeyPressFcn)
+
+Request: tested on the microscope, the shortcut keys do not work.
+
+- Cause: `EnableCamButtonPushed` set `app.f.KeyPressFcn = @(src, evt) stageKeyPress(app, evt)`
+  and a few lines later called `magnify()`, which sets the figure's `KeyPressFcn` to its own
+  `KeyPressCallback` (zoom keys). So no key (shortcut keys, and since 2026-11-09 also the arrow
+  keys) reached `stageKeyPress` in the Live View, the window `focusLiveView` brings to the front.
+  Checked in R2026b: after `magnify` the `KeyPressFcn` is `KeyPressCallback`.
+- `.mlapp`: that one line in `EnableCamButtonPushed` now sets `app.f.WindowKeyPressFcn`
+  (+ 2 comment lines). `magnify` does not touch `WindowKeyPressFcn`; its `KeyPressCallback`
+  still runs (only acts while the mouse button is held, keys + - < >). Painting View unchanged
+  (no magnify there). `stageKeyPress`, imaging code and the 640 nm Analog mode untouched.
+- Docs: `V5_app_guide.md` section 2 (keyboard shortcuts), 6.2.
+- Backup: `_archive/MMcodeOrcaV2/LightSheetControl_before_liveview_keys.mlapp`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_liveview_keys.md`.
+- Checks (R2026b): 60/60 blocks + startup verbatim; only `code` spliced (`appData` identical);
+  only `EnableCamButtonPushed` changed; diff of `document.xml` = only the planned lines; checkcode
+  308 -> 308 (3 ALIGN moved); `minimumSupportedMATLABRelease` R2018a; zip entry order kept.
+  Property test: `WindowKeyPressFcn` set before `magnify(f)` is still the app handler after it.
+  `WindowKeyPressFcn` exists for figures since R2007b (OK for R2019a).
+- **Not tested on the microscope.** To check there: Enable Camera, click into the Live View, press
+  `3`, `J`, `K`, `S`, `E` and an arrow key: the title shows the result and the stage moves. With the
+  zoom/pan tool of the toolbar on the keys do nothing (MATLAB mode); switch it off.
+
+---
+
+## 2026-11-21: cleanup steps 1-2 (dead code removed; colorIndex / setLasers)
+
+Request: do steps 1 and 2 of the restructuring plan; do not touch 640 nm.
+
+- `.mlapp` (code 6276 -> 5843 lines):
+  - Removed: 11 callbacks no control is bound to (`MoveandStitch_3DButtonPushed`,
+    `movetileButtonPushed`, `save_checkpointButtonPushed`, `SaveImagetwopathButtonPushed`,
+    `zstack_distanceumValueChanged`, `Rotation_stepDropDownValueChanged`, `Button_7Pushed`,
+    `Button_8Pushed`, `UITable_afgCellEdit`, `save_DButtonPushed`, `SnapHistogramButtonPushed`;
+    none is called anywhere), the four `move*` helpers (not called), commented-out code in
+    `dynamic_focus`, `startupFcn`, wavelength, Enable Camera, stage buttons, AFG scan, Roll,
+    Get Position, save offset (explanatory comments kept).
+  - New private method `setLasers(app, idx)` (laser idx on, others off; 0 = all off; same
+    commands and order as the 4 lines it replaces) and new `selfmade/colorIndex.m`
+    ('488nm'..'730nm' -> 1..4, else 0). Used in `startupFcn`, `ShutterButtonValueChanged`,
+    `LightwavelightValueChanged`, `EnableCamButtonPushed`, `saveoffsetfordifferentcolorButtonPushed`
+    (4 copies -> 1) and the two all-off blocks at the end of `startimagealltilesButtonPushed`
+    (after the tile loop, in the catch). Nothing else in imaging changed.
+  - Untouched: the whole 640 nm block (identical, checked), SvAFG2, StopAnalog, the
+    488/561/730 blocks.
+- Docs: README (colorIndex.m), `V5_app_guide.md` sections 2, 5, 6.2, 7.
+- Backup: `_archive/MMcodeOrcaV2/LightSheetControl_before_cleanup.mlapp`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_cleanup.md`, `_archive/README_before_cleanup.md`.
+- Checks (R2026b): 60/60 blocks + startup verbatim (59 callbacks); only `code` spliced (`appData`
+  identical); every deleted comment range checked to contain only comments/blank lines; diff of
+  `document.xml` = only the planned hunks; checkcode 376 -> 308 (the removed dead code; no new
+  kind of message, 3 ALIGN moved); colorIndex 0 messages, ASCII; `minimumSupportedMATLABRelease`
+  R2018a. Old-vs-new tests 18/18 (mock `SwitchOnOffObis` log): colorIndex = old mapping (char,
+  string, None, ''), setLasers = old 4 lines for idx 0..4, save offset same result for all 5
+  wavelengths.
+- **Not tested on the microscope.** To check there: open the app once in App Designer (it
+  opens, Code View has no red errors); change the wavelength (laser switches, None = all off);
+  Enable Camera; save offset for one color; a short imaging run ends with all lasers off.
+
+---
+
+## 2026-11-21: review of the main app for redundancy (no code change)
+
+Request: the main script is very long; look for redundancy and a restructuring plan.
+
+- Read only; the plan was given in the chat (to be decided by Fengyi). Findings: 488/561/730
+  blocks in `startimagealltilesButtonPushed` are copies (differ only in color index, filter
+  position, power cap, name); Paint Up/Down/Left/Right are copies; four dead `move*` helpers;
+  about 350 lines of commented-out code.
+- New bug 14 in `V5_app_guide.md` 6.1 (only Paint Up sets the exposure to 40 ms).
+- Backup: `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_refactor_review.md`.
+
+---
+
 ## 2026-11-21: keyboard focus to the Live View after move to tile
 
 Request: after a click in the tile table or the move-to-tile spinner the keys did nothing (the

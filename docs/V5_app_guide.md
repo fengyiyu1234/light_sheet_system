@@ -46,7 +46,7 @@ write is `outputSingleScan(s1, [shutter, galvoX, galvoY, galvoZ])`.
 | galvo_X / galvo_Y sliders, Reset | `galvo_*SliderValueChanged`, `Reset_galvo_XYButtonPushed` | Writes galvo voltages directly. Since 2026-11-04 each slider also has ◀/▶ buttons and a step dropdown (0.1–0.001 V, default 0.01), created in `applyLayout`; they call `galvoStep(app, axis, delta)`, which moves the slider (clamped to its Limits) and runs the slider callback |
 | Filter wheel | `FilterwheelValueChanged` | `pos=1..6` |
 | Enable / Disable Camera | `EnableCamButtonPushed`, `DisableCamButtonPushed` | Live View: a blocking `while` loop in `EnableCam` that runs until `myhandles.continue = false`. Enable turns on the laser of the selected wavelength and opens the shutter (and sets the Shutter button). Since 2026-11-06 Disable **only stops the camera**: lasers and shutter stay as they are (lasers off with wavelength "None", shutter with the Shutter button). Since 2026-11-06 the two buttons are large, in the centre of the top bar |
-| Live View tools | `ShowGridCheckBoxValueChanged`, `SnapHistogramButtonPushed`, `ImagecontrastValueChanged`, `Exposure_timeEditFieldValueChanged` | Tools that work while Live View is open. **Show Grid** shows a centre crosshair (since 2026-11-04 directly on the main window; the "Live View Buttons" panel and Run AutoFocus were removed) |
+| Live View tools | `ShowGridCheckBoxValueChanged`, `ImagecontrastValueChanged`, `Exposure_timeEditFieldValueChanged` | Tools that work while Live View is open. **Show Grid** shows a centre crosshair (since 2026-11-04 directly on the main window; the "Live View Buttons" panel and Run AutoFocus were removed) |
 | Stage arrows ⏫⏬⍟⌾⏪⏩↺↻, step dropdowns, Get Position | `Button*_Pushed`, `*_stepDropDownValueChanged`, `GetPositionButtonPushed` | Relative stage moves. Moves are blocked while the status lamp is green (a scan pattern is active), except depth (Y) moves. Since 2026-11-09 also with the arrow keys (see keyboard shortcuts below). Since 2026-11-20 (`applyLayout`): ⏫⏬⏪⏩ larger in the middle of panel 2, step drop-downs in the corners (Up/Down step, Left/Right step, Depth step); the depth buttons are labelled **Close to camera** (⍟ `Button_5`, Y − step, limited by Min Z) and **Away from camera** (⌾ `Button_6`, Y + step). With Paint on (and its window open) the four arrow buttons do the Paint moves (`paintMoveInstead`), like the arrow keys |
 | Excitation / Detection lens ◀ ▶ | `left/rightButtonExt/Obj`, `Ext/ObjStepsizeDropDown`, `lensButtonsOn` | Newport relative moves (`1PR`), then reads the position back with `readLensPos` (discards stale replies, waits until the motor stops). ◀ (`leftButton…`) = `+step` (position up), ▶ (`rightButton…`) = `-step` (position down); the arrows are set in `applyLayout` (Design View still says left/right). Since 2026-11-20 both buttons of a lens are disabled during its move; clicks made meanwhile do nothing |
 | save offset for different color | `saveoffsetfordifferentcolorButtonPushed` | Reads both lens positions from the motors, then copies the galvo and lens values into the selected color's row of `UITable_offset` (in memory only). Since 2026-11-20 the offsets are shown and edited in the transposed table `OffsetView` |
@@ -67,7 +67,11 @@ Keyboard shortcuts (2026-11-09; `UIFigureKeyPress` → `stageKeyPress`, `keyMove
   `Button_3Pushed`, `Button_2Pushed`). While Paint is on and the Painting View is open they
   run the Paint Up/Down/Left/Right buttons instead (move + new image in the Paint view).
 - They work in the control window, the Live View and the Painting View (both get the same
-  `KeyPressFcn` when they are created).
+  handler when they are created: the Painting View as `KeyPressFcn`, the Live View since
+  2026-11-21 as `WindowKeyPressFcn`, because `magnify()` (called after it in `EnableCamButtonPushed`)
+  replaces the Live View's `KeyPressFcn` with its own; before that no key worked in the Live View).
+  While the zoom / pan / data-tip tool of the Live View toolbar is on, MATLAB takes over the key
+  handlers and the keys do nothing; switch the tool off.
 - A key pressed while a key move is running is **dropped** (not queued; `app.keyMoveBusy`),
   so holding a key down moves only one step. Keys are also ignored during imaging
   (`app.imagingBusy`, since 2026-11-20).
@@ -106,6 +110,12 @@ Shift/Ctrl/Alt or with the focus in a field / drop-down / the tile table):
   current tile, `N` key) the **Live View comes to the front with the keyboard focus**
   (`focusLiveView`, only if it is open), so the keys work at once. Not after a failed move
   (warning box).
+- Since 2026-11-21 (later the same day) the Live View is the window with the keys **while it is
+  open**: it gets the focus when it opens (Enable Camera, after `magnify`) and again at the start
+  of the stage arrow (⏫⏬⏪⏩), Close to / Away from camera, the three step drop-downs, save start,
+  save end and save checkpoints callbacks (first, so a warning box of the callback still comes on
+  top). Not while Paint is on with the Painting View open (same place on the screen). Edit fields,
+  tables, sliders and the other buttons keep the focus as before (so typing in a field works).
 - The Focus editor window has no key handler (click the Live View or the main window first).
 
 ## 3. Multi-tile imaging workflow
@@ -178,10 +188,15 @@ focus if one is set. Without the third argument it uses the offset value as befo
 
 ## 5. Dead code still inside the app
 
-These callbacks exist in the code but no UI component is bound to them:
-`MoveandStitch_3DButtonPushed`, `movetileButtonPushed`, `save_checkpointButtonPushed`,
-`SaveImagetwopathButtonPushed`, `zstack_distanceumValueChanged`.
-They also reference components that no longer exist (`galvo_Xview`, `Check_points`, `num_zstacks`, …).
+Removed 2026-11-21: the 11 callbacks that no UI component was bound to
+(`MoveandStitch_3DButtonPushed`, `movetileButtonPushed`, `save_checkpointButtonPushed`,
+`SaveImagetwopathButtonPushed`, `zstack_distanceumValueChanged`, `Rotation_stepDropDownValueChanged`,
+`Button_7Pushed`, `Button_8Pushed`, `UITable_afgCellEdit`, `save_DButtonPushed`,
+`SnapHistogramButtonPushed`), the four `move*` helpers and the commented-out code outside the
+imaging callback (old code: git history before 2026-11-21, or
+`_archive/MMcodeOrcaV2/LightSheetControl_before_cleanup.mlapp`).
+Still there: commented-out code inside `startimagealltilesButtonPushed` (to be cleaned with
+the color-block merge) and in the 640 nm / AFG2 parts (left unchanged on purpose).
 Several properties are unused, for example `AFG_voltage1/2`, `ExtLens2_pos`,
 `checkpoints_onetile`, `xinitPos1`, `scanrow`, `exposure_time`, `flag_request_af`, `flag_request_hist`.
 All the `current_path == 2` branches are placeholders (`a=1;`), so only path 1 works.
@@ -203,6 +218,7 @@ microscope). Priority: **High** = wrong hardware state or lost/misplaced data,
 | 10 | Low | zero-fill loops and `fillSkippedTile` | real file names use the *measured* Y; zero-fill uses the *nominal* grid Y | If the stage lands ±1 µm off, a zero image can be added next to the real slice |
 | 12 | ? | `startimagealltilesButtonPushed` | AFG ramp always uses row 2 (561 nm) Top/Bottom for every color | Per-color ramp settings are ignored (may be intentional; ask before changing) |
 | 13 | Low | `startimagealltilesButtonPushed` | imaging writes the shutter voltage directly (`[4,…]` / `[0,…]`) without updating `app.Shutterstate1` / `ShutterButton.Value`; galvo sliders/◀▶, Reset galvo, path table edit, wavelength change and Light Path resend `app.Shutterstate1` (found 2026-11-06). The Paint part was fixed 2026-11-06. Imaging is left unchanged on purpose (Fengyi, 2026-11-06) | After an imaging run the shutter is closed while the Shutter button may still show open; the next galvo move / wavelength change / Enable Camera opens it again (which is what Fengyi wants: the shutter is normally open) |
+| 14 | Low / ? | `UpButtonPushed` (Paint up) | only Up sets the camera exposure to 40 ms before the new image; Down/Left/Right keep the current exposure (found 2026-11-21) | After a Paint move up the exposure is 40 ms, not the value in the window; the Paint tiles may differ in brightness (may be intentional; ask before changing) |
 
 ### 6.2 Fixed or disabled
 
@@ -217,24 +233,32 @@ microscope). Priority: **High** = wrong hardware state or lost/misplaced data,
 | `dynamic_focus` (Entropy) | extra `1TP?` left a stale reply in the serial buffer; lens position reads lagged | Fixed 2026-11-03 (query removed; `readLensPos.m` added) |
 | `selfmade/getpos.m` | scientific-notation replies parsed wrongly | Fixed 2026-11-03 |
 | lens ◀ ▶ buttons (`left/rightButtonExt/Obj`) | a click during a move ran inside the running callback (during the `pause` in `readLensPos`), so moves overlapped; reported 2026-11-20 as "the left/right direction sometimes reverses" (the code direction never changed: left = +, right = -; the old code on D: also showed stale positions, one or more steps behind) | Fixed 2026-11-20: both buttons of the lens are disabled until the move has finished; clicks queued meanwhile are dropped (not tested on the microscope). Not covered: wavelength change / autofocus moving the same lens at the same time |
+| `EnableCamButtonPushed`, Live View keys | `app.f.KeyPressFcn = stageKeyPress` was set, then `magnify()` replaced it with its own `KeyPressFcn` (zoom keys); arrow and shortcut keys did nothing in the Live View (reported on the microscope 2026-11-21) | Fixed 2026-11-21: the Live View uses `WindowKeyPressFcn` (magnify does not touch it; its +/− keys still work) (not tested on the microscope) |
 | `createscanpatterncenterButtonPushed` | kept tile data from the previous pattern | Fixed 2026-11-03 |
-| `SnapHistogramButtonPushed` | used the missing `app.TargetIntensityEditField` | Disabled 2026-11-03 (code commented out) |
-| `UIFigureKeyPress` → `movenexttile` / `moveprevioustile` / `movenextcheck` / `moveprevcheck` | used the missing `app.movecheckpoints1x6Spinner` | Disabled 2026-11-03 (key handler commented out; the four helpers are now dead code). Since 2026-11-09 the handler only runs the arrow-key stage moves (`stageKeyPress`); the old keys stay off. The shortcut list in section 2 still showed the old keys until 2026-11-09 |
+| `SnapHistogramButtonPushed` | used the missing `app.TargetIntensityEditField` | Disabled 2026-11-03 (code commented out); removed 2026-11-21 (no control used it) |
+| `UIFigureKeyPress` → `movenexttile` / `moveprevioustile` / `movenextcheck` / `moveprevcheck` | used the missing `app.movecheckpoints1x6Spinner` | Disabled 2026-11-03 (key handler commented out; the four helpers were dead code, removed 2026-11-21). Since 2026-11-09 the handler only runs the arrow-key stage moves (`stageKeyPress`); the old keys stay off. The shortcut list in section 2 still showed the old keys until 2026-11-09 |
 | `UITable_pathCellEdit` | used the missing `app.galvo_ZSlider` | Disabled 2026-11-03 (Galvo_Z column locked, branch commented out); rewritten 2026-11-05 for the merged table (no Galvo_Z column) |
 
-Note: `save_checkpointButtonPushed` still uses `app.galvo_ZSlider`, but no button calls
-it (dead code), so it does not cause errors.
+Note: `save_checkpointButtonPushed` (used `app.galvo_ZSlider`, no button called it) was
+removed 2026-11-21.
 
 ## 7. Refactoring ideas for future updates
 
 - The four color blocks in `startimagealltilesButtonPushed` (about 900 lines) are almost
   identical. They could become one `acquireChannel(app, idx, tile_index, positions)` function.
-- The 488/561/640/730 to index mapping is repeated in about 8 places. One helper, e.g.
-  `idx = colorIndex(app.Lightwavelight.Value)`, would replace them.
+- Done 2026-11-21 (steps 1-2 of the plan): `selfmade/colorIndex.m` ('488nm'..'730nm' -> 1..4,
+  0 = None) and the app method `setLasers(app, idx)` (laser idx on, the others off; 0 = all off)
+  replace the copies in startup, wavelength, shutter, Enable Camera, save offset and the two
+  all-off blocks at the end of imaging. Not used inside the color blocks of imaging yet.
+- Plan, next steps: (3) one function for the 488/561/730 imaging blocks (they differ only in
+  color index, filter position, power cap and name; 640 nm block left as it is, ask Fengyi
+  first); check with a recorder test (mock hardware logs every command, old and new code must
+  give the same log) and then one short run on the microscope. (4) Paint Up/Down/Left/Right in
+  one function (bug 14 first). (5) New helpers as `.m` files in `selfmade/`.
 - Hard-coded constants (0.65 µm/px, 2048 px, 15 % overlap, 6 s filter-wheel wait, the 640 nm
   analog calibration `calib_V/calib_P`, power caps 20/30/50 mW) could live in one config struct
   or in `states_record.xlsx`.
 - Add a "save calibration" button that writes `UITable_offset`/`UITable_afg` back to `states_record.xlsx`.
 - Replace `evalin('base', …)` with a hardware-init function that returns `controlParameters`.
 - `serial()` and `daq.createSession` are deprecated in recent MATLAB versions.
-  The replacements are `serialport` and `daq("mcc")`.
+  The replacements are `serialport` and `daq("mcc")`, but they need R2019b / R2020a: not while the microscope PC runs R2019a (see CLAUDE.md).
