@@ -50,19 +50,17 @@ project memory; Claude Code's own memory is per machine and per path and is usua
    the 640 nm channel is imaged at two light intensities, for samples with poor antibody
    penetration). Fengyi says it is very important. If another change must touch that code, ask first.
 
-## MATLAB version compatibility (R2019)
-The microscope PC runs **MATLAB R2019** (a or b, not yet confirmed); the app was last saved
-with R2026a (workstation) and may be edited in R2026a on the Mac. All code must run on R2019a.
-- Do not use functions or syntax added after R2019a, e.g. `serialport`/`readline`/`writeline`
-  (R2019b), `arguments` blocks (R2019b), `matches` (R2019b), `tiledlayout`/`nexttile` (R2019b),
-  `exportapp`, `uistyle`/`addStyle`, `clim`, `fontsize`, `dictionary`, `isMATLABReleaseOlderThan`,
-  new-style `wentropy` options. Check the "Introduced in" line of the MathWorks docs when unsure.
-- Serial ports use the old `serial` object (`fprintf`/`fscanf`/`flushinput`).
-- DAQ uses the old Session interface (`daq.createSession`). Ignore the checkcode warning
-  "'Session' class will be removed ... use 'daq'": the `daq` interface needs R2020a.
-- MATLAB on the Mac: `/Applications/MATLAB_R2026b.app/bin/matlab -batch "..."` (for checkcode).
-- Already used and OK (R2019a or older): `readcell`, `writecell`, `writematrix`, `readtable`,
-  `writetable`, `uiprogressdlg`, `contains`, `startsWith`, `seconds`, `convertCharsToStrings`.
-- Do not add App Designer components or properties newer than R2019a. After saving the
-  `.mlapp`, unzip it and check that `metadata/appMetadata.xml` still has
-  `minimumSupportedMATLABRelease` R2019a or older (it was R2018a on 2026-11-04).
+## MATLAB version (R2026b; R2019 dropped 2026-12-01)
+The microscope PC was updated to **MATLAB R2026b** (Fengyi, 2026-12-01: R2019 support is dropped),
+the same release as the workstation, so tests there match the microscope.
+Workstation: R2026b at `F:\MATLAB\bin\matlab` (`-batch "..."` for checkcode and tests; only base
+MATLAB, no Instrument Control / DAQ Toolbox); Mac: `/Applications/MATLAB_R2026b.app/bin/matlab`.
+- Newer functions (`serialport`, `arguments`, `tiledlayout`, `focus`, `uistyle`, ...) may be used now.
+- Hardware I/O goes through `selfmade/LegacySerial.m` (serialport), `LegacyVisa.m` (visadev) and
+  `LegacyDaq.m` (daq "mcc"). They keep the old calls (`fprintf`/`fscanf`/`BytesAvailable`,
+  `fwrite`/`query`, `outputSingleScan`), so the app code did not change. `serial()` errors from
+  R2026b on and `visa()` is removed: never call them again. `init_hardware.m` has
+  `useDaqInterface` (false = old Session interface, which only warns in R2026).
+- Java is not loaded at MATLAB start (R2025a+) and R2026b ships no JRE: Micro-Manager needs a JRE
+  set with `jenv`, plus `javaclasspath.txt` (`config/`) in the new `prefdir`.
+- checkcode "not recommended" for `datestr`/`now` is harmless; leave it unless the code is touched.

@@ -234,6 +234,7 @@ microscope). Priority: **High** = wrong hardware state or lost/misplaced data,
 | `selfmade/getpos.m` | scientific-notation replies parsed wrongly | Fixed 2026-11-03 |
 | lens ◀ ▶ buttons (`left/rightButtonExt/Obj`) | a click during a move ran inside the running callback (during the `pause` in `readLensPos`), so moves overlapped; reported 2026-11-20 as "the left/right direction sometimes reverses" (the code direction never changed: left = +, right = -; the old code on D: also showed stale positions, one or more steps behind) | Fixed 2026-11-20: both buttons of the lens are disabled until the move has finished; clicks queued meanwhile are dropped (not tested on the microscope). Not covered: wavelength change / autofocus moving the same lens at the same time |
 | `EnableCamButtonPushed`, Live View keys | `app.f.KeyPressFcn = stageKeyPress` was set, then `magnify()` replaced it with its own `KeyPressFcn` (zoom keys); arrow and shortcut keys did nothing in the Live View (reported on the microscope 2026-11-21) | Fixed 2026-11-21: the Live View uses `WindowKeyPressFcn` (magnify does not touch it; its +/− keys still work) (not tested on the microscope) |
+| init functions (`InitObis`, `InitFW`, `InitTheMotor`, `EstablishComAfg`/`2`), `init_hardware` DAQ | `serial()` errors from MATLAB R2026b on ("serial has been removed"), `visa()` is removed, `daq.createSession` warns (R2026a+): nothing could be opened on the updated microscope PC | Fixed 2026-12-01: `LegacySerial` / `LegacyVisa` / `LegacyDaq` (serialport / visadev / daq) keep the old calls; app code unchanged (not tested on the microscope) |
 | `createscanpatterncenterButtonPushed` | kept tile data from the previous pattern | Fixed 2026-11-03 |
 | `SnapHistogramButtonPushed` | used the missing `app.TargetIntensityEditField` | Disabled 2026-11-03 (code commented out); removed 2026-11-21 (no control used it) |
 | `UIFigureKeyPress` → `movenexttile` / `moveprevioustile` / `movenextcheck` / `moveprevcheck` | used the missing `app.movecheckpoints1x6Spinner` | Disabled 2026-11-03 (key handler commented out; the four helpers were dead code, removed 2026-11-21). Since 2026-11-09 the handler only runs the arrow-key stage moves (`stageKeyPress`); the old keys stay off. The shortcut list in section 2 still showed the old keys until 2026-11-09 |
@@ -260,5 +261,6 @@ removed 2026-11-21.
   or in `states_record.xlsx`.
 - Add a "save calibration" button that writes `UITable_offset`/`UITable_afg` back to `states_record.xlsx`.
 - Replace `evalin('base', …)` with a hardware-init function that returns `controlParameters`.
-- `serial()` and `daq.createSession` are deprecated in recent MATLAB versions.
-  The replacements are `serialport` and `daq("mcc")`, but they need R2019b / R2020a: not while the microscope PC runs R2019a (see CLAUDE.md).
+- Done 2026-12-01: `serial()` / `visa()` / `daq.createSession` replaced by `serialport` / `visadev` / `daq("mcc")`
+  through the wrapper classes in `selfmade/` (`Legacy*.m`). Later the app could call the new functions
+  (`writeline`, `write`, ...) directly and the wrappers be removed.

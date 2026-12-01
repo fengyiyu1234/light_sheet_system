@@ -6,6 +6,66 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-01: MATLAB R2026 (R2019 dropped): serial / visa / DAQ session replaced
+
+Request: review the earlier changes and make sure the code runs on MATLAB 2026 (the microscope PC
+was updated); R2019 support can be dropped.
+
+- Review (R2026b Update 1 on the workstation, `checkcode` of every used `.m` file and of the app
+  code): the only removed or failing functions are in the hardware init, not in the app:
+  - `serial()` **errors** in R2026b ("serial has been removed. Use serialport instead.", tested;
+    only a warning in R2026a). Used by `InitObis`, `InitFW`, `InitTheMotor`: nothing could open.
+  - `visa()`: checkcode "'visa' has been removed" (`EstablishComAfg`, `EstablishComAfg2`).
+  - `daq.createSession`: "will be removed", warns from R2026a, still works.
+  - App and `selfmade/` (incl. all 2026-11 changes): no removed function; only "not recommended"
+    for `datestr`/`now` (works, left as is). `figure(app.f)` for the focus, `WindowKeyPressFcn`,
+    `uiprogressdlg`, `uitable` in uifigure: fine in R2026.
+  - Java: MATLAB R2025a+ loads Java only when first used and R2026b ships no JRE (on the
+    workstation `jenv` points to `F:\Java\jre1.8.0_311`). Micro-Manager (`mmcorej`) needs this.
+- New `selfmade/LegacySerial.m` (serialport; `fprintf` -> `writeline`, `fscanf` -> `readline`,
+  `BytesAvailable`, `flushinput`, `fclose`), `LegacyVisa.m` (visadev; `fprintf` -> `writeline`,
+  `fwrite` -> `write` uint8 without LF, `query` -> `writeread`, `OutputBufferSize` kept for the log),
+  `LegacyDaq.m` (daq; `outputSingleScan` -> `write` of one row), `releaseHardware.m` (deletes these
+  objects from the variables of an earlier run).
+- `InitObis`, `InitFW`, `InitTheMotor`: `LegacySerial(port, baud, terminator)` with the same baud
+  rates and terminators. `EstablishComAfg/2`: `LegacyVisa(resource, bufferSize)` with the same
+  resource names. `init_hardware.m`: closes the devices of an earlier run first (no `instrreset`
+  for serialport); `useDaqInterface = true` uses `LegacyDaq('mcc','Board0',{Ao1,Ao2,Ao3,Ao0})`
+  (same channel order), `false` = the old session code. `readLensPos`: flush branch for the wrapper.
+- **`.mlapp` not changed** (all its `fprintf`/`fscanf`/`fwrite`/`outputSingleScan` calls work on the
+  wrappers). The 640 nm Analog mode code is unchanged too, but its laser, AFG2 and DAQ commands now
+  go through the new objects (unavoidable: the old ones do not open in R2026b): check it on the microscope.
+- Docs: CLAUDE.md (R2019 section replaced by R2026), README (start, file list, toolboxes, Java),
+  `V5_app_guide.md` 6.2 and 7.
+- Backup: `_archive/OBISgeneral/InitObis_before_r2026_io.m`, `_archive/FilterWheel/InitFW_before_r2026_io.m`,
+  `_archive/UsefullFunctions/CalibrationFunctions/InitTheMotor_before_r2026_io.m`,
+  `_archive/AfgCode/EstablishComAfg{,2}_before_r2026_io.m`,
+  `_archive/MMcodeOrcaV2/init_hardware_before_r2026_io.m`, `_archive/MMcodeOrcaV2/selfmade/readLensPos_before_r2026_io.m`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_r2026_io.md`, `_archive/{README,CLAUDE}_before_r2026_io.md`.
+- Checks (R2026b): test with stand-in devices 30/30: OBIS on/off/set/check power and disconnect,
+  the `while BytesAvailable > 0; fscanf; end` loop of the 640 nm block, empty char on read timeout,
+  `readLensPos` (stale reply flushed, 4.56 read), filter wheel, AFG `fwrite` bytes (text and the
+  640 nm waveform header + int16 data identical, no LF), `query`, `SetAfgDCValue`, `SetAfg2DCValue`,
+  `SetAfgRamp` both paths, `DisconComAfg`, `outputSingleScan` order, `releaseHardware` (structs,
+  twice); a real `LegacySerial('COM99')` fails with the hint, `LegacyVisa` without the toolbox says
+  so. checkcode: new files 0 messages; `init_hardware` 1 -> 1 (SESSION -> UNRCH of the unused
+  `else` branch); InitObis/InitFW 1 NASGU as before. No hardware or Instrument Control / DAQ
+  Toolbox on the workstation, so `serialport`/`visadev`/`daq` on real devices were not run.
+- **Not tested on the microscope.**
+- **TODO (Fengyi, on the microscope PC):**
+  1. (Version: R2026b, Fengyi 2026-12-01, so `serial()` really errors there.) Check the toolboxes (`ver`): Instrument Control,
+     Data Acquisition + "Measurement Computing Hardware" support package, Image Processing, Wavelet.
+  2. Java for Micro-Manager: `jenv` must show a 64-bit JRE (e.g. the `jre` folder of Micro-Manager 1.4,
+     or Java 8 as on the workstation); copy `config/javaclasspath.txt` into the new `prefdir`
+     (and `librarypath.txt` if the DLLs are not found). Then `init_hardware` must load the config.
+  3. Run `init_hardware`: all ports open, no error. Run it a second time (app closed): no "port in use".
+  4. In the app: wavelength change (laser on/off), lens ◀ ▶ (position read), filter wheel, galvo
+     sliders + shutter (DAQ), AFG scan, Enable Camera, a short 488 nm imaging run.
+  5. A short **640 nm Analog** run: waveform upload to the Siglent, laser to analog and back to CW.
+  6. If the DAQ fails: set `useDaqInterface = false` in `init_hardware.m` and report the error.
+
+---
+
 ## 2026-11-21: Live View keeps the keyboard focus while it is open
 
 Request: while the Live View is open, it should be the current window by default (keys go there).

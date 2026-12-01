@@ -12,7 +12,7 @@ For a record of the changes made and the open TODOs, see [docs/PROGRESS_LOG.md](
 
 ## How to start the microscope
 
-1. In MATLAB (the app was written for R2019a), `cd` into `MMcodeOrcaV2`.
+1. In MATLAB R2026b (since 2026-12; R2019 is no longer supported), `cd` into `MMcodeOrcaV2`.
    The app finds `states_record.xlsx` next to itself, but `scanpattern.mat` and
    `allpoints.mat` are saved to the current folder.
 2. Run `init_hardware.m` (formerly `LightSheet_10x_02032026_RunAll2.m`). It opens every hardware connection and
@@ -51,6 +51,10 @@ MMcodeOrcaV2/
     focusEditor.m                     Focus editor window (one bar per color, set focus by depth)
     shortcutKeys.m                    shortcut keys for tile start/end (J/K depth, 1-6 step, S/E, N); edit to change keys
     colorIndex.m                      '488nm'..'730nm' -> 1..4 (0 = None): index into lasers / offset table
+    LegacySerial.m                    serialport() with the old serial calls (fprintf/fscanf/BytesAvailable)
+    LegacyVisa.m                      visadev() with the old visa calls (fprintf/fwrite/query)
+    LegacyDaq.m                       daq("mcc") with the old outputSingleScan
+    releaseHardware.m                 close the devices of an earlier init_hardware run
 AfgCode/          Tektronix AFG3022 (afg) + Siglent SDG1022X (afg2): connect, DC, ramp
 OBISgeneral/      OBIS laser: init, on/off, set/check power, disconnect
 FilterWheel/      detection filter wheel: init, get/set position
@@ -66,8 +70,9 @@ config/
 MATLAB's `requiredFilesAndProducts` confirmed that the files above are all the init
 script and the app need.
 Required toolboxes: Image Processing, Wavelet (`wentropy` autofocus), Data Acquisition
-(+ MCC support package), and Instrument Control (`visa`, `serial`). The Micro-Manager 1.4
-Java API (`mmcorej`) must also be on the Java class path.
+(+ MCC support package), and Instrument Control (`visadev`; `serialport` is in base MATLAB). The Micro-Manager 1.4
+Java API (`mmcorej`) must also be on the Java class path. MATLAB R2025a+ does not load Java at
+start-up and R2026b ships no JRE: set one with `jenv` (see docs/PROGRESS_LOG.md, 2026-12-01).
 
 ## Hardware map (from the init script)
 
@@ -79,7 +84,7 @@ Java API (`mmcorej`) must also be on the Java class path.
 | `sFWDet` | Detection filter wheel | COM11 |
 | `afg` | Tektronix AFG3022: ch1 = light-sheet galvo ramp, ch2 = DC offset | VISA USB |
 | `afg2` | Siglent SDG1022X Plus: 640 nm analog-power / camera-trigger waveforms | VISA USB |
-| `s1` | MCC DAQ session: Ao1 shutter, Ao2 galvo X, Ao3 galvo Y, Ao0 galvo Z | `outputSingleScan(s1,[shutter gx gy gz])` |
+| `s1` | MCC DAQ (`LegacyDaq`, or the old session if `useDaqInterface = false`): Ao1 shutter, Ao2 galvo X, Ao3 galvo Y, Ao0 galvo Z | `outputSingleScan(s1,[shutter gx gy gz])` |
 | `allLasers(1..4).serialPort` | OBIS 488 / 561 / 640 / 730 nm | COM4 / COM5 / COM6 / COM17 |
 
 Filter wheel positions: 1 empty, 2 = 525/39, 3 = 593/40, 4 = 676/37, 5 = 785/62,

@@ -60,6 +60,16 @@ addpath(fullfile(repoDir,'AfgCode'), ...
 % addpath(genpath('D:\emre\NuMorph-align\src'));
 % addpath('D:\emre\rt_align_scaffold');
 
+% (2026-12) Close the serial / VISA / DAQ devices of an earlier run in this
+% MATLAB: serialport and visadev have no instrreset, and a port that is still
+% open cannot be opened again. Close the app before running this script again.
+oldHw = who('controlParameters', 'allLasers', 'sFWDet', 'sExtLens1', 'sDetLens', ...
+            'afg', 'afg2', 's1', 's488nm', 's561nm', 's640nm', 's730nm');
+for k = 1:numel(oldHw)
+    releaseHardware(eval(oldHw{k})); % variables of the earlier run
+end
+clear oldHw k
+
 
 %% SETUP (initialize stages, galvos, camera, and shutter)
 % run app_test
@@ -126,11 +136,24 @@ sFWExt = 0;
 disp(['AFG Buffer Size: ' num2str(afg.OutputBufferSize)]);
 disp(['AFG2 Buffer Size: ' num2str(afg2.OutputBufferSize)]);
 % Establish connection to the MCC DAQ (make sure channels are correct)
-s1 = daq.createSession('mcc');
-shutter1 = addAnalogOutputChannel(s1,'Board0', 'Ao1', 'Voltage');
-galvoX1 = addAnalogOutputChannel(s1,'Board0', 'Ao2', 'Voltage');
-galvoY1= addAnalogOutputChannel(s1,'Board0', 'Ao3', 'Voltage');
-galvoZ1= addAnalogOutputChannel(s1,'Board0', 'Ao0', 'Voltage');
+% Channel order = order of the values in outputSingleScan(s1, [shutter, galvoX, galvoY, galvoZ]).
+% (2026-12) useDaqInterface = true: new daq() interface through LegacyDaq
+% (selfmade/), which keeps outputSingleScan. false: the old Session interface
+% (still works in R2026 with a warning, will be removed by MathWorks).
+useDaqInterface = true;
+if useDaqInterface
+    s1 = LegacyDaq('mcc', 'Board0', {'Ao1', 'Ao2', 'Ao3', 'Ao0'});
+    shutter1 = s1.Channels(1);
+    galvoX1  = s1.Channels(2);
+    galvoY1  = s1.Channels(3);
+    galvoZ1  = s1.Channels(4);
+else
+    s1 = daq.createSession('mcc'); %#ok<SESSION>
+    shutter1 = addAnalogOutputChannel(s1,'Board0', 'Ao1', 'Voltage');
+    galvoX1 = addAnalogOutputChannel(s1,'Board0', 'Ao2', 'Voltage');
+    galvoY1= addAnalogOutputChannel(s1,'Board0', 'Ao3', 'Voltage');
+    galvoZ1= addAnalogOutputChannel(s1,'Board0', 'Ao0', 'Voltage');
+end
 
 %In multi color light sheet mode is not implemented
 expWindowHeight = 30; %pixels, it should be calculated as the size of the FWHM of the light sheet

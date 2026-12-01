@@ -37,9 +37,11 @@ function pos = readLensPos(s)
 end
 
 function discardInput(s)
-    if isa(s, 'serial')
-        flushinput(s);          % old serial() object (used by InitTheMotor)
+    % LegacySerial (InitTheMotor since 2026-12) and the old serial() object
+    % have flushinput; a bare serialport() object has flush(s, 'input').
+    if isa(s, 'serialport')
+        flush(s, 'input');
     else
-        flush(s, 'input');      % newer serialport() object
+        flushinput(s);
     end
 end

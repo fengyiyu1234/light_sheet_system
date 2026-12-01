@@ -1,10 +1,9 @@
 function [ serialHandle ] = InitObis( portNumber )
     
     % Establish communication for excitation lens
-    serialHandle = serial(portNumber);
-    set(serialHandle,'BaudRate',115200);
-    set(serialHandle, 'Terminator','CR/LF');
-    fopen(serialHandle);
+    % (2026-12) serial() errors from R2026b on: LegacySerial (selfmade/) uses
+    % serialport() and keeps the old fprintf/fscanf calls.
+    serialHandle = LegacySerial(portNumber, 115200, 'CR/LF');
     %Start the controller 
     fprintf(serialHandle,'SOUR:AM:STAT ON');  
     temp = fscanf(serialHandle);

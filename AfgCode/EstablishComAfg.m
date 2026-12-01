@@ -7,8 +7,9 @@ function [afg] = EstablishComAfg(sizeOfBuffer)
         sizeOfBuffer = 1024;
     end
     
-    afg = visa('ni', 'USB0::0x0699::0x0356::C010263::INSTR', 'InputBufferSize',sizeOfBuffer,'OutputBufferSize',sizeOfBuffer);
-    fopen(afg);
+    % (2026-12) visa() is removed in recent MATLAB: LegacyVisa (MMcodeOrcaV2/selfmade/)
+    % uses visadev() and keeps the old fprintf/fwrite/query calls.
+    afg = LegacyVisa('USB0::0x0699::0x0356::C010263::INSTR', sizeOfBuffer);
 
 
 end
