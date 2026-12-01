@@ -1,7 +1,7 @@
 # Light-sheet microscope control (Greenbaum Lab, NCSU)
 
 MATLAB control software for the lab's light-sheet microscope: Hamamatsu ORCA camera
-through Micro-Manager 1.4, ASI Tiger stage, Newport lens motors, 4 Coherent OBIS
+through Micro-Manager 2.0 (1.4 on the old PC), ASI Tiger stage, Newport lens motors, 4 Coherent OBIS
 lasers, a filter wheel, an MCC DAQ (shutter + galvos) and two function generators.
 
 The current production GUI is
@@ -24,8 +24,15 @@ For a record of the changes made and the open TODOs, see [docs/PROGRESS_LOG.md](
 
 > Both the init script and the app's `startupFcn` find the code folders relative to
 > their own location (`MMcodeOrcaV2\`), so the repo can be cloned into any folder.
-> `init_hardware.m` removes the old copy (`D:\lightSheetsourcecode_twopath_multipower`, still
-> used by others) from the path for the current session only; the saved path is not changed.
+> `init_hardware.m` removes the old copy (`D:\lightSheetsourcecode_twopath_multipower` on the old
+> PC, `D:\LightSheet\lightsheetsourcecode_twopath*` on the new PC; still used by others) from the
+> path for the current session only; the saved path is not changed.
+>
+> **MATLAB version (since 2026-12-01):** use **R2026b** (new PC: `D:\MATLAB`, with Data
+> Acquisition + MCC support package, Instrument Control, Image Processing). R2019a
+> (`C:\Program Files\MATLAB\R2019a`) is no longer supported: the serial / VISA / DAQ code now uses
+> `serialport` / `visadev` / `daq` (R2019b+). Neither install has the Wavelet Toolbox, which the
+> Entropy autofocus (`wentropy`) needs.
 > Restart MATLAB before switching between the old and the new version.
 
 ## Repository layout (only files that are actually used)
@@ -55,11 +62,13 @@ MMcodeOrcaV2/
     LegacyVisa.m                      visadev() with the old visa calls (fprintf/fwrite/query)
     LegacyDaq.m                       daq("mcc") with the old outputSingleScan
     releaseHardware.m                 close the devices of an earlier init_hardware run
+    initializeMicroManager.m          load the Micro-Manager 2.0 core + config -> mmc
+    reportHardwarePorts.m             check which COM port each laser / motor / filter wheel is on (warns only)
 AfgCode/          Tektronix AFG3022 (afg) + Siglent SDG1022X (afg2): connect, DC, ramp
 OBISgeneral/      OBIS laser: init, on/off, set/check power, disconnect
 FilterWheel/      detection filter wheel: init, get/set position
 UsefullFunctions/CalibrationFunctions/
-  InitiateHardware.m                  load Micro-Manager config -> mmc
+  InitiateHardware.m                  load Micro-Manager 1.4 config -> mmc (old PC; no longer called)
   InitTheMotor.m                      open a Newport lens-motor serial port
   ShowAllRunningDevices.m             print loaded MM devices
 config/
@@ -70,32 +79,38 @@ config/
 MATLAB's `requiredFilesAndProducts` confirmed that the files above are all the init
 script and the app need.
 Required toolboxes: Image Processing, Wavelet (`wentropy` autofocus), Data Acquisition
-(+ MCC support package), and Instrument Control (`visadev`; `serialport` is in base MATLAB). The Micro-Manager 1.4
-Java API (`mmcorej`) must also be on the Java class path. MATLAB R2025a+ does not load Java at
-start-up and R2026b ships no JRE: set one with `jenv` (see docs/PROGRESS_LOG.md, 2026-12-01).
+(+ MCC support package), and Instrument Control (`visadev`; `serialport` is in base MATLAB).
+`initializeMicroManager` adds the Micro-Manager 2.0 Java API (`MMCoreJ.jar`, built for Java 8)
+to the Java path itself. MATLAB R2025a+ does not load Java at start-up and R2026b ships no JRE:
+`jenv` must point to a Java 8 JRE (on the new PC it already does: OpenJDK 1.8.0_442).
 
 ## Hardware map (from the init script)
 
 | Handle (`controlParameters.`) | Device | Connection |
 |---|---|---|
-| `MMC` | Micro-Manager core: camera `HamamatsuHam_DCAM`, stage `XYStage:XY:31`, `ZStage:Z:32`, `ZStage:T:32` | `C:\Program Files\Micro-Manager-1.4\configuration_03132026.cfg` |
-| `sExtLens1` | Excitation-lens motor (Newport) | COM7 |
-| `sDetLens` | Detection-lens motor (Newport) | COM15 |
-| `sFWDet` | Detection filter wheel | COM11 |
+| `MMC` | Micro-Manager core: camera `HamamatsuHam_DCAM`, stage `XYStage:XY:31`, `ZStage:Z:32`, `ZStage:T:32` (ASI Tiger on COM7) | `C:\Program Files\Micro-Manager-2.0\configuration_11172026.cfg` |
+| `sExtLens1` | Excitation-lens motor (Newport, FTDI FT2S54LQ) | COM9 |
+| `sDetLens` | Detection-lens motor (Newport, FTDI FT2NGGPM) | COM8 |
+| `sFWDet` | Detection filter wheel (FTDI A907VLKT) | COM10 |
 | `afg` | Tektronix AFG3022: ch1 = light-sheet galvo ramp, ch2 = DC offset | VISA USB |
 | `afg2` | Siglent SDG1022X Plus: 640 nm analog-power / camera-trigger waveforms | VISA USB |
 | `s1` | MCC DAQ (`LegacyDaq`, or the old session if `useDaqInterface = false`): Ao1 shutter, Ao2 galvo X, Ao3 galvo Y, Ao0 galvo Z | `outputSingleScan(s1,[shutter gx gy gz])` |
-| `allLasers(1..4).serialPort` | OBIS 488 / 561 / 640 / 730 nm | COM4 / COM5 / COM6 / COM17 |
+| `allLasers(1..4).serialPort` | OBIS 488 / 561 / 640 / 730 nm | COM4 / COM5 / COM6 / COM11 |
+
+Ports are for the new PC (2026-11-23). Old PC: excitation lens COM7, detection lens COM15,
+filter wheel COM11, 730 nm COM17, ASI COM13. If Windows renumbers a port, the table that
+`reportHardwarePorts` prints at the start of `init_hardware.m` shows where each device was found.
 
 Filter wheel positions: 1 empty, 2 = 525/39, 3 = 593/40, 4 = 676/37, 5 = 785/62,
 6 = Semrock multi-notch NF03-405/488/561/635E.
 
-The init script loads the Micro-Manager config from `C:\Program Files\Micro-Manager-1.4\`;
-`config/` holds a backup copy of it. If you change the hardware setup, update both.
+The init script loads the Micro-Manager config from `C:\Program Files\Micro-Manager-2.0\`;
+`config/` holds backup copies (`configuration_03132026.cfg` = old PC, Micro-Manager 1.4;
+`configuration_11172026.cfg` = new PC). If you change the hardware setup, update both.
 
-`config/javaclasspath.txt` is a copy of the file in the microscope PC's MATLAB `prefdir`; it lets
-MATLAB find the Micro-Manager Java API (`mmcorej`). That PC has no `librarypath.txt`; the
-Micro-Manager DLLs are found another way (probably the Windows PATH).
+`config/javaclasspath.txt` is a copy of the old PC's MATLAB `prefdir` file (Micro-Manager 1.4).
+On the new PC it is not needed: `initializeMicroManager` adds `MMCoreJ.jar` with `javaaddpath`
+and sets the device adapter folder.
 
 ## `_archive/` (not tracked by git)
 

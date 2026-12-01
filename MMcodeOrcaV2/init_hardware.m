@@ -13,6 +13,9 @@
 %   3. Then start LightSheetControl.mlapp (formerly
 %      app_for_lightsheet_V2_main_autofocus_autopower_V5.mlapp);
 %      the app reads both variables with evalin('base', ...).
+%   Needs MATLAB R2026b (R2019 dropped 2026-12-01) with Data Acquisition (+ MCC
+%   support package) and Instrument Control, `jenv` set to a Java 8 JRE, and
+%   Micro-Manager 2.0 in C:\Program Files\Micro-Manager-2.0 (new microscope PC).
 %   About 950 lines of commented-out legacy code (old calibration and scan
 %   routines) were removed from the end of this file. The full original is
 %   _archive/MMcodeOrcaV2/LightSheet_10x_02032026_RunAll2_ORIGINAL_full.m
@@ -29,20 +32,23 @@ if isempty(appDir)
 end
 repoDir = fileparts(appDir);
 
-% The old copy of the code (used by other people on this PC) is on the saved
+% The old copy of the code (used by other people on this PC) may be on the saved
 % MATLAB path. Remove its folders for THIS MATLAB SESSION ONLY, so none of its
 % functions can be called by mistake. No savepath: the saved path is not
 % changed, and restarting MATLAB brings the old folders back.
-oldCodeDir = 'D:\lightSheetsourcecode_twopath_multipower';
+% (2026-11-23) old PC: D:\lightSheetsourcecode_twopath_multipower;
+% new PC: D:\LightSheet\lightsheetsourcecode_twopath* (_multipower, _v1, ...).
+oldCodeDirs = {'D:\lightSheetsourcecode_twopath', ...
+               'D:\LightSheet\lightsheetsourcecode_twopath'};
 p = strsplit(path, pathsep);
-oldEntries = p(startsWith(p, oldCodeDir, 'IgnoreCase', true) & ...
+oldEntries = p(startsWith(p, oldCodeDirs, 'IgnoreCase', true) & ...
                ~startsWith(p, repoDir, 'IgnoreCase', true));
 if ~isempty(oldEntries)
     rmpath(oldEntries{:});
     fprintf('Removed %d folder(s) of the old code from the path (this session only).\n', numel(oldEntries));
 end
-if startsWith(pwd, oldCodeDir, 'IgnoreCase', true) && ~startsWith(pwd, repoDir, 'IgnoreCase', true)
-    error('The current folder is inside the old code (%s). cd to %s and run again.', oldCodeDir, appDir);
+if startsWith(pwd, oldCodeDirs, 'IgnoreCase', true) && ~startsWith(pwd, repoDir, 'IgnoreCase', true)
+    error('The current folder is inside the old code (%s). cd to %s and run again.', pwd, appDir);
 end
 clear p oldEntries
 
@@ -75,44 +81,44 @@ clear oldHw k
 % run app_test
 % Which lasers to use
 % [488,561,640,730]; 
-avilableLasers = [1 1 1 1];
 lightSheetMode = false;
 
+%% Serial ports and Micro-Manager (new microscope PC, from LightSheet_10x_11172026_RunAll3.m)
+avilableLasers = [1 1 1 1]; % [488, 561, 640, 730]
+% Expected assignments, in wavelength order. If Windows changes these ports,
+% the advisory check below reports differences and initialization continues.
+% (Old PC: 730 nm COM17, excitation lens COM7, detection lens COM15,
+%  filter wheel COM11, Micro-Manager 1.4 + configuration_03132026.cfg.)
+portObis488nm = 'COM4';
+portObis561nm = 'COM5';
+portObis640nm = 'COM6';
+portObis730nm = 'COM11';
+
+portASI = 'COM7';   % ASI Tiger USB interface; must also match the Micro-Manager cfg
+portDet = 'COM8';   % Detection lens, FTDI serial FT2NGGPM
+portExt1 = 'COM9';  % Excitation lens, FTDI serial FT2S54LQ
+portFWDet = 'COM10'; % Detection filter wheel, FTDI serial A907VLKT
+%portExt2 = 'COM19';
+microManagerFolder = 'C:\Program Files\Micro-Manager-2.0';
+pathToCfgFile = fullfile(microManagerFolder, 'configuration_11172026.cfg');
+
+% Prints Assigned / Detected / Status for every port; only warns, never stops.
+% Must run before the ports are opened below.
+reportHardwarePorts({portObis488nm, portObis561nm, ...
+    portObis640nm, portObis730nm}, avilableLasers, ...
+    {portASI, portDet, portExt1, portFWDet}, pathToCfgFile);
+
+%% Microscope hardware initialization
 pixelSizeUm = 6.5;
 tubeLensFocalDistance = 180; %mm
 objectiveDesignedTubeLensFocal = 180; %mm
 objectiveMag = 10;
 
 % Parameters for MicroManager
-% pathToCfgFile = 'C:\Program Files\Micro-Manager-1.4\configuration_05302019.cfg';
-pathToCfgFile = 'C:\Program Files\Micro-Manager-1.4\configuration_03132026.cfg';
-[mmc] = InitiateHardware(pathToCfgFile); 
+% (Micro-Manager 1.4 on the old PC: [mmc] = InitiateHardware(pathToCfgFile);)
+mmc = initializeMicroManager(microManagerFolder, pathToCfgFile);
 cameraLabel = 'HamamatsuHam_DCAM';
 stageLabel = 'XYStage';
-
-% Assign Serial Ports
-portExt1 = 'COM7'; % Excitation stage
-%portExt2 = 'COM10';
-portDet = 'COM15'; % Detection stage
-portFWDet = 'COM11'; % Filter wheel (detection)
-
-%portObis488nm = 'COM5'; % 488nm Laser
-%portObis561nm = 'COM6'; % 561nm Laser
-%portObis640nm = 'COM4'; % 640nm Laser
-%portObis730nm = 'COM17'; % 730nm Laser
-
-portObis488nm = 'COM4'; % 488nm Laser
-%portObis488nm = 'COM17'; % 488nm Laser
-%portObis561nm = 'COM5'; % 561nm Laser
-%portObis640nm = 'COM6'; % 640nm Laser
-portObis730nm = 'COM17'; % 730nm Laser
-%portObis730nm = 'COM4'; % 730nm Laser
-
-%0727 fengyi
-portObis561nm = 'COM5'; % 561nm Laser
-portObis640nm = 'COM6'; % 640nm Laser
-
-%portExt2 = 'COM19';
 
 % Initiate the filter wheel
 [sFWDet] = InitFW(portFWDet);

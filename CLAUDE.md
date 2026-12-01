@@ -21,12 +21,17 @@ project memory; Claude Code's own memory is per machine and per path and is usua
 ## Copies of the code
 - Research drive (this folder; was `Y:\Fengyi\lightsheet_system` on the workstation,
   `/Volumes/DeepDesign/Fengyi/lightsheet_system` on the Mac). Edits are made here.
-- Microscope PC: `D:\lightSheetsourcecode_twopath_multipower` (old copy, other people still use it;
-  do not change its MATLAB path permanently). It has NOT been updated with the new code yet.
+- Old microscope PC: `D:\lightSheetsourcecode_twopath_multipower` (old copy, other people still use it;
+  do not change its MATLAB path permanently). It has NOT been updated with the new code.
+- New microscope PC (since 2026-11-23): this repo is cloned to `D:\LightSheet\light_sheet_fengyi`;
+  the old code is in `D:\LightSheet\lightsheetsourcecode_twopath_multipower` (others use it, do not
+  edit it). Micro-Manager 2.0 in `C:\Program Files\Micro-Manager-2.0`. `_archive/` on this PC was
+  created on 2026-11-23 and holds only backups made here.
 - claude.ai/code works on a GitHub clone: `_archive/` and the ignored files (images, `.mat`)
   are not there, so backups cannot be made in `_archive/` from the web; rely on git history.
-- Nothing here can be run on the microscope from this machine: changes are "not tested on the
-  microscope" until the user says so.
+- Claude does not run anything that talks to the hardware (also not on the new microscope PC, where
+  the lasers/stages are connected): changes are "not tested on the microscope" until the user says so.
+  Tests without hardware are fine (checkcode, Micro-Manager `MMConfig_demo.cfg`).
 
 ## Rules for editing
 1. Before changing a file (local copy only), copy it to `_archive/<same relative path>/<name>_before_<what>.<ext>`.
@@ -53,6 +58,10 @@ project memory; Claude Code's own memory is per machine and per path and is usua
 ## MATLAB version (R2026b; R2019 dropped 2026-12-01)
 The microscope PC was updated to **MATLAB R2026b** (Fengyi, 2026-12-01: R2019 support is dropped),
 the same release as the workstation, so tests there match the microscope.
+New microscope PC: R2026b at `D:\MATLAB\bin\matlab.exe` (checked 2026-12-01: Data Acquisition +
+MCC support package, Instrument Control, Image Processing; **no Wavelet Toolbox**; `jenv` =
+OpenJDK 1.8.0_442 of the Instrument Control support package). R2019a in
+`C:\Program Files\MATLAB\R2019a` is still installed but no longer supported.
 Workstation: R2026b at `F:\MATLAB\bin\matlab` (`-batch "..."` for checkcode and tests; only base
 MATLAB, no Instrument Control / DAQ Toolbox); Mac: `/Applications/MATLAB_R2026b.app/bin/matlab`.
 - Newer functions (`serialport`, `arguments`, `tiledlayout`, `focus`, `uistyle`, ...) may be used now.
@@ -62,5 +71,7 @@ MATLAB, no Instrument Control / DAQ Toolbox); Mac: `/Applications/MATLAB_R2026b.
   R2026b on and `visa()` is removed: never call them again. `init_hardware.m` has
   `useDaqInterface` (false = old Session interface, which only warns in R2026).
 - Java is not loaded at MATLAB start (R2025a+) and R2026b ships no JRE: Micro-Manager needs a JRE
-  set with `jenv`, plus `javaclasspath.txt` (`config/`) in the new `prefdir`.
+  set with `jenv` (Java 8, since `MMCoreJ.jar` is built for Java 8). On the new PC
+  `initializeMicroManager` adds `MMCoreJ.jar` itself (`javaaddpath`), so no `javaclasspath.txt`
+  is needed there; the old PC (Micro-Manager 1.4) needs `config/javaclasspath.txt` in `prefdir`.
 - checkcode "not recommended" for `datestr`/`now` is harmless; leave it unless the code is touched.

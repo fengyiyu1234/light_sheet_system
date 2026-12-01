@@ -6,6 +6,41 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-01: merge of the new-PC work (2026-11-23, local) with the R2026b port (65590c6, remote)
+
+Request: review the local (new microscope PC, uncommitted) and remote changes and merge them;
+Fengyi: keep the remote version decision, use **R2026b** (the 11-23 "use R2019a" decision is replaced).
+
+- Merged with `git stash` / `git pull --ff-only` / `git stash pop` (stash entry kept as a fallback).
+  `init_hardware.m` and the `.mlapp` merged without conflict: the port / Micro-Manager 2.0 block
+  (local) and `releaseHardware` + `LegacyDaq` (remote) are in different places; `releaseHardware`
+  runs before `reportHardwarePorts`, so the ports of an earlier run are closed before the check.
+- Conflicts resolved: `CLAUDE.md` (remote R2026b section + new-PC facts; local "Copies of the code"
+  kept), `README.md` (R2026b note instead of R2019a, both file lists, toolbox/Java paragraph,
+  `s1` row from remote with the new-PC ports), `PROGRESS_LOG.md` and `V5_app_guide.md` (both entries kept).
+- `selfmade/reportHardwarePorts.m` (local, 11-23) still used `serial`/`seriallist`, which error / are
+  deprecated in R2026b, so the laser check would always have warned: ported to `serialportlist("all")`,
+  `serialport(port, 115200, 'Timeout', 3)` + `configureTerminator('CR/LF')`, `writeline`,
+  `NumBytesAvailable`, `read(...,'uint8')`, `delete` to close. Same query and matching as before.
+- `init_hardware.m` header: "needs R2019a" -> R2026b + DAQ/MCC + Instrument Control + Java 8 `jenv`.
+- New PC, R2026b (`D:\MATLAB`), checked 2026-12-01 (answers TODO 1-2 of the entry below): Data
+  Acquisition + MCC support package, Instrument Control, Image Processing installed; **no Wavelet
+  Toolbox** (Entropy autofocus `wentropy` missing, as in R2019a); `jenv` = OpenJDK 1.8.0_442 (Instrument
+  Control support package), so nothing to set. `javaclasspath.txt` is **not** needed on this PC:
+  `initializeMicroManager` adds `MMCoreJ.jar` itself.
+- Backup: `_archive/{CLAUDE,README}_before_merge_r2026.md`, `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_merge_r2026.md`,
+  `_archive/MMcodeOrcaV2/{init_hardware_before_merge_r2026.m,LightSheetControl_before_merge_r2026.mlapp}`,
+  `_archive/MMcodeOrcaV2/selfmade/{reportHardwarePorts,initializeMicroManager}_before_merge_r2026.m`.
+- Checks (R2026b on the new PC): checkcode `init_hardware` 1 (UNRCH of the unused Session branch, as
+  on the remote), `reportHardwarePorts` 5 -> 1 (SERIAL/SERLL gone; ISCL as before),
+  `initializeMicroManager` 0. `initializeMicroManager` with `MMConfig_demo.cfg` in R2026b: Java
+  1.8.0_442 loaded, 13 devices, snap 512x512, folder restored. `reportHardwarePorts` not run (it
+  opens the laser ports).
+- **Not tested on the microscope.** TODO: the remote list below (from step 3) in R2026b; the port
+  table should show 8 x Match.
+
+---
+
 ## 2026-12-01: MATLAB R2026 (R2019 dropped): serial / visa / DAQ session replaced
 
 Request: review the earlier changes and make sure the code runs on MATLAB 2026 (the microscope PC
@@ -63,6 +98,79 @@ was updated); R2019 support can be dropped.
      sliders + shutter (DAQ), AFG scan, Enable Camera, a short 488 nm imaging run.
   5. A short **640 nm Analog** run: waveform upload to the Siglent, laser to analog and back to CW.
   6. If the DAQ fails: set `useDaqInterface = false` in `init_hardware.m` and report the error.
+
+---
+
+## 2026-11-23: fix: Save paint wrote to the placeholder folder D:\Data; R2019a on the new PC
+
+Request: use R2019a for now (R2026b later if needed) and fix the Save paint bug found today.
+
+- `.mlapp`, `SavepaintButtonPushed`: `if app.dirname == ""` ->
+  `if app.dirname == "" || app.dirname == "D:\Data" || ~exist(char(app.dirname), 'dir')` (+ 1
+  comment line); same message box as before. Nothing else changed; 640 nm Analog mode untouched.
+- Docs: `V5_app_guide.md` 6.1 #15 moved to 6.2; `CLAUDE.md` "Copies of the code" / MATLAB section
+  updated for the new PC (R2019a in `C:\Program Files\MATLAB\R2019a`, R2026b in `D:\MATLAB` not used yet).
+- Backup: `_archive/MMcodeOrcaV2/LightSheetControl_before_paint_dirname.mlapp`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_paint_dirname.md`, `_archive/CLAUDE_before_newpc.md`.
+- Checks (R2026b in `D:\MATLAB` for the edit, as before): 61/61 blocks (editable section, 59
+  callbacks, startup) verbatim in `document.xml`; `appData`, editable section, startup unchanged;
+  only `SavepaintButtonPushed` changed; diff of `document.xml` = only the planned lines; zip entry
+  order kept; checkcode 308 -> 308 (the backup file shows 309 only because of MCFIL, file name !=
+  class name); `minimumSupportedMATLABRelease` R2018a. R2019a loads the new `appModel.mat` and
+  shows the new line.
+- **Not tested on the microscope.** To check there: start the app, do not choose a folder, Paint,
+  Save paint -> "Please set the save directory."; choose a folder, Save paint -> the tiff is written.
+
+---
+
+## 2026-11-23: init_hardware for the new microscope PC (Micro-Manager 2.0, new COM ports, port check)
+
+Request: compare `D:\LightSheet\lightsheetsourcecode_twopath_multipower\MMcodeOrcaV2\LightSheet_10x_11172026_RunAll3.m`
+(the old code's init script, already adapted to the new PC) with `init_hardware.m`, add what is
+missing, and look for absolute paths that break on the new PC.
+
+- Differences found (everything else, incl. laser parameters, AFG, DAQ, OBIS set-up, is identical):
+  Micro-Manager 2.0 + `configuration_11172026.cfg` instead of 1.4 + `03132026`; new COM ports;
+  a new port check (`reportHardwarePorts`) before any port is opened. Its extra `addpath` folders
+  (`DCMotor`, `PickTiles`, `wholezstackfiles`) are not needed (removed in the 2026-11 cleanup).
+- `init_hardware.m`:
+  - Ports: 730 nm COM17 -> COM11, excitation lens COM7 -> COM9, detection lens COM15 -> COM8,
+    filter wheel COM11 -> COM10 (488/561/640 unchanged COM4/5/6); `portASI = 'COM7'` (only checked,
+    the cfg opens it).
+  - Micro-Manager: `initializeMicroManager('C:\Program Files\Micro-Manager-2.0', ...configuration_11172026.cfg)`
+    instead of `InitiateHardware` (which stays in the repo, no longer called).
+  - `reportHardwarePorts(...)` called before Micro-Manager and the ports are opened: prints
+    Assigned / Detected / Status, only warns.
+  - Old-code folders removed from the session path now also on the new PC: prefixes
+    `D:\lightSheetsourcecode_twopath` and `D:\LightSheet\lightsheetsourcecode_twopath` (was only
+    `D:\lightSheetsourcecode_twopath_multipower`).
+- New `selfmade/initializeMicroManager.m`, `selfmade/reportHardwarePorts.m`: local functions of
+  the reference script moved to files, code unchanged except: error if the MM folder / cfg is
+  missing, the variable `matches` renamed `found` (is a function name since R2019b), comments.
+- `config/configuration_11172026.cfg`: copy of the new PC's Micro-Manager config.
+- Absolute paths in the repo: `.m` files: only the ones above. `.mlapp`: none that would stop the
+  app (code folders are relative since 2026-11). `'D:\Data'` is the "no folder chosen" placeholder;
+  `D:\Data` does not exist on the new PC. Save paint does not check for it -> new bug 6.1 #15
+  (not fixed yet, needs a `.mlapp` edit). `uigetdir('Z:/')`: Z: exists on the new PC.
+- Old app on the new PC (`app_for_lightsheet_V2_..._V5.mlapp`, changed today by someone else):
+  compared with the first imported version (`aa7b95d`): only start-up `addpath` to the new folder,
+  autofocus debug images saved again, a `drawnow` removed, 640 nm default power/exposure
+  15 -> 10 / 100 -> 50. No Micro-Manager 2.0 change was needed in the app.
+- MATLAB on the new PC: `C:\Program Files\MATLAB\R2019a` (DAQ + Instrument Control + IPT, MCC
+  vendor operational, no Wavelet Toolbox -> `wentropy` missing) and `D:\MATLAB` = R2026b
+  (only base MATLAB; `serial` "has been removed", `daq.createSession` absent). The code runs only
+  in R2019a as it is; R2026b needs the toolboxes and a port of every `serial`/`visa`/DAQ call.
+- Backup: `_archive/MMcodeOrcaV2/init_hardware_before_mm2_newpc.m`, `_archive/README_before_mm2_newpc.md`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_mm2_newpc.md`; reference script copied to
+  `_archive/MMcodeOrcaV2/LightSheet_10x_11172026_RunAll3_reference.m` (`_archive/` created on this PC).
+- Checks (R2019a on the new PC): checkcode `init_hardware.m` 0 -> 0, `initializeMicroManager.m` 0,
+  `reportHardwarePorts.m` 1 (`serial` in a loop, as intended). All 27 `mmc.` methods used by the
+  app and helpers exist in the MM 2.0 `MMCoreJ.jar` (class version 52 = Java 8, R2019a has Java
+  1.8.0_181). `initializeMicroManager` with `MMConfig_demo.cfg`: loads, snaps a 512x512 image,
+  current folder restored. Device labels in `configuration_11172026.cfg` = the ones the app uses.
+  `reportHardwarePorts` was not run (it opens the laser ports).
+- **Not tested on the microscope.** To check there (R2019a): run `init_hardware.m`, the port table
+  should show 8 x Match; then start the app, Enable Camera, move stage and lenses.
 
 ---
 
