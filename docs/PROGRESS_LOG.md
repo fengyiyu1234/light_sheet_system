@@ -6,6 +6,81 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-02: J/K keys do not move the depth while Paint is on
+
+Request (Fengyi): with Paint on the depth buttons are greyed (layout v3); "快捷键也一起禁用".
+
+- `.mlapp` (`appModel.mat` + `document.xml`), `runShortcut` only: before `switch action`, new
+  `if any(strcmp(action, {'close', 'away'})) && app.PaintButton.Value == 1` -> `beep`,
+  `showKeyStatus(app, 'NOT moved: Paint is on')`, `return` (5 lines). Same condition as the greyed
+  buttons (`paintToggled` in `applyLayout.m`). Covers the keys in the control window, the Live
+  View and the Painting View (all go through `stageKeyPress` -> `runShortcut`). Depth step keys
+  1-6, S, E, N and the arrow keys unchanged. 640 nm Analog code not touched.
+- Docs: `V5_app_guide.md` shortcut-key table (J, K).
+- Backup: `_archive/MMcodeOrcaV2/LightSheetControl_before_paint_jk.mlapp`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_paint_jk.md`.
+- Edited with R2026b (`D:\MATLAB`) by script: `document.xml` byte diff = only the 5 inserted lines;
+  `code` element spliced into the original `appModel.mat` (all other bytes identical, only the
+  subsystem offset in the header changed, 112182 -> 112059); full `load` works; 61/61 code blocks
+  verbatim in `document.xml`; re-zipped with .NET in the original entry order, only
+  `document.xml` and `appModel.mat` differ. checkcode 309 -> 309.
+  Test (`runShortcut` copied from the new `document.xml`, moves and status line replaced by
+  logging stand-ins): Paint on -> J/K: no move, "NOT moved: Paint is on"; 1mm step key still
+  works; Paint off -> J/K move as before.
+- **Not tested on the microscope.** To check there: Paint on -> J/K beep, depth does not change,
+  status line "NOT moved: Paint is on"; Paint off -> J/K move again.
+
+---
+
+## 2026-12-02: layout v3 ("modern" design: themes, collapsible modules, spatial tile grid)
+
+Request (Fengyi): a more modern UI. Designed together on a design canvas (dark/light mockups,
+several rounds); Fengyi: "现在的设计我很满意，可以执行". Decisions: window stays 960 wide (left half,
+Live View on the right); everything in one go.
+
+- `selfmade/applyLayout.m` rewritten (v3), new `selfmade/tileGrid.html`. **`.mlapp` not changed**
+  (no callback, no 640 nm Analog code touched). Layout and controls: see `V5_app_guide.md`
+  section 2, row "Window layout v3". In short:
+  - Grid layout; top bar with 6 colour themes (dark/light `uifigure` Theme + colours), Shutter and
+    one Live View button (runs EnableCam / DisableCam).
+  - 3 columns with drag bars (double-click = default), collapsible modules: Acquisition, Paint
+    overview | Live channel, Beam alignment | Tile pattern, Tile Z & focus.
+  - Galvo X/Y: cards with value + arrows only (sliders hidden; `galvoStep` as before); laser
+    power arrows (+-0.5 mW) and typed value.
+  - Analog 640: HDR table + Test matrix / Stop Analog only shown in Analog; 640 exposure greyed
+    there (not used in Analog), 640 power stays editable (reference power). The 640 mode
+    drop-down had no callback; the new one only changes the display.
+  - Paint on greys the two depth buttons (the Paint callback runs first, unchanged).
+  - Tile grid (`uihtml`): tiles placed as on the sample (rows = stage X down, columns = stage Z to
+    the left, as in Paint; from `xyzScanArray`), 3 rows visible, scrolls; click = the old table
+    click (`selectTileFromTable`: "Move the stage to tile N?").
+  - Tile Z & focus: prev/next tile, arrow pad + depth buttons (camera icon on the close [J] side,
+    on top; away [K] below), depth and X/Z position, Min Z + "Set" (= current Y) + distance to
+    Min Z, depth step buttons 1-6, X/Z step; Fine focus; Save.
+  - Values shown by new elements are refreshed by a 0.4 s timer (`LightSheetUiSync`, UI only,
+    deleted when the window closes). Prefs: `getpref/setpref('LightSheetControl')`.
+  - Found while doing it (V5 guide 6.1 #15): AF step < z step / 2 gives `focus_count = 0`, so no
+    autofocus at all; v3 shows a red hint, imaging code unchanged.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_v3_modern.m`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide,UI_redesign_plan}_before_v3_modern.md`.
+  To go back: copy the backup over `applyLayout.m` (tileGrid.html is then unused).
+- Checks (R2026b on the new PC, no hardware): checkcode `applyLayout.m` 0 messages, ASCII.
+  Stand-in app built from `createComponents` (callbacks replaced by prints) + fake data
+  (4 x 5 pattern, tile 7): screenshots light / dark / Analog + collapsed modules (nothing
+  overlaps, all modules fit 960 x 960); step button -> Depth step 1mm; power + -> 5.5 and the
+  callback runs; next tile -> spinner 8 + callback; Paint on/off -> depth buttons off/on;
+  Live View button -> EnableCam callback; Analog -> 640 exposure off, power on, table shown;
+  timer deleted on close. Not tested: the tile-grid click event, column dragging, the real
+  callbacks (hardware).
+- **Not tested on the microscope.** TODO (Fengyi): start the app; check the layout and all
+  themes; Live View button open/stop (and after closing the Live View window with X);
+  tile grid orientation against Paint, click a tile -> confirm dialog -> stage moves;
+  J/K/S/E/N keys and the depth step buttons; Min Z "Set"; Analog switch; drag the column bars;
+  restart: theme / collapsed modules / widths kept. (The J/K keys with Paint on: blocked too,
+  see the entry above.)
+
+---
+
 ## 2026-12-01: merge of the new-PC work (2026-11-23, local) with the R2026b port (65590c6, remote)
 
 Request: review the local (new microscope PC, uncommitted) and remote changes and merge them;

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!--
+  Tile table of LightSheetControl (2026-12-02, applyLayout v3), shown in a uihtml component.
+  The tiles are drawn where they are on the sample (same orientation as the Paint view:
+  stage X downwards, stage Z to the left), 3 rows visible, more rows / columns scroll.
+  MATLAB sets htmlComponent.Data = struct with fields
+    rows, cols : grid size
+    cur        : current tile (0 = none)
+    tiles      : struct array n, r, c, s, e, f, state ('saved' | 'skip' | 'todo')
+    colors     : struct bg, sf, sf2, bd, tx, mu, ac, ok
+  A click on a tile sends the event "pick" with the tile number to MATLAB
+  (HTMLEventReceivedFcn in applyLayout.m), which asks "Move the stage to tile N?".
+-->
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; font-family: "Segoe UI", Arial, sans-serif; }
+  body { background: var(--sf2); color: var(--tx); }
+  #wrap { height: 100%; overflow: auto; box-sizing: border-box; padding: 4px; }
+  #grid { display: grid; gap: 4px; }
+  .t { height: 56px; box-sizing: border-box; padding: 3px 6px; border-radius: 6px; cursor: pointer;
+       display: flex; flex-direction: column; justify-content: center; gap: 1px; overflow: hidden;
+       border: 1px solid var(--bd); background: var(--sf); }
+  .t:hover { outline: 1px solid var(--ac); }
+  .t.saved { background: var(--okSoft); border-color: var(--ok); }
+  .t.skip { background: transparent; border: 1px dashed var(--mu); color: var(--mu); }
+  .t.cur { background: var(--acSoft); border: 2px solid var(--ac); }
+  .n { font-size: 12px; font-weight: 700; line-height: 1.1; }
+  .v { font-family: Consolas, "Courier New", monospace; font-size: 10px; color: var(--mu); line-height: 1.15; white-space: nowrap; }
+  .empty { color: var(--mu); font-size: 12px; padding: 10px; }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="grid"></div></div>
+<script>
+  function setup(htmlComponent) {
+    htmlComponent.addEventListener("DataChanged", function () { draw(htmlComponent); });
+    draw(htmlComponent);
+  }
+  function soft(hex, a) {
+    var h = String(hex || "#888888").replace("#", "");
+    var r = parseInt(h.substr(0, 2), 16), g = parseInt(h.substr(2, 2), 16), b = parseInt(h.substr(4, 2), 16);
+    return "rgba(" + r + "," + g + "," + b + "," + a + ")";
+  }
+  function asList(x) {
+    if (x === undefined || x === null) { return []; }
+    return Array.isArray(x) ? x : [x];
+  }
+  function draw(htmlComponent) {
+    var d = htmlComponent.Data || {};
+    var c = d.colors || {};
+    var root = document.documentElement.style;
+    ["bg", "sf", "sf2", "bd", "tx", "mu", "ac", "ok"].forEach(function (k) {
+      if (c[k]) { root.setProperty("--" + k, c[k]); }
+    });
+    root.setProperty("--acSoft", soft(c.ac, 0.22));
+    root.setProperty("--okSoft", soft(c.ok, 0.18));
+    var grid = document.getElementById("grid");
+    grid.innerHTML = "";
+    var tiles = asList(d.tiles);
+    if (!tiles.length) {
+      grid.style.gridTemplateColumns = "1fr";
+      var e = document.createElement("div");
+      e.className = "empty";
+      e.textContent = "No scan pattern yet: Create pattern or Import tiles.";
+      grid.appendChild(e);
+      return;
+    }
+    grid.style.gridTemplateColumns = "repeat(" + d.cols + ", minmax(62px, 1fr))";
+    var curEl = null;
+    tiles.forEach(function (t) {
+      var b = document.createElement("div");
+      b.className = "t " + t.state + (t.n === d.cur ? " cur" : "");
+      b.style.gridRow = String(t.r);
+      b.style.gridColumn = String(t.c);
+      b.title = "Tile " + t.n + "  start " + t.s + "  end " + t.e + "  " + t.f;
+      var n = document.createElement("div"); n.className = "n"; n.textContent = t.n; b.appendChild(n);
+      if (t.state === "skip") {
+        var k = document.createElement("div"); k.className = "v"; k.textContent = "skip"; b.appendChild(k);
+      } else {
+        var s = document.createElement("div"); s.className = "v"; s.textContent = "S " + t.s; b.appendChild(s);
+        var en = document.createElement("div"); en.className = "v"; en.textContent = "E " + t.e; b.appendChild(en);
+        var f = document.createElement("div"); f.className = "v"; f.textContent = t.f; b.appendChild(f);
+      }
+      b.addEventListener("click", function () { htmlComponent.sendEventToMATLAB("pick", t.n); });
+      if (t.n === d.cur) { curEl = b; }
+      grid.appendChild(b);
+    });
+    if (curEl) { curEl.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+  }
+</script>
+</body>
+</html>

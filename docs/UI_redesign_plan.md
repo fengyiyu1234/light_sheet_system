@@ -172,3 +172,10 @@ galvo Y  -0.6 ──────●────── 0.6   [◀] [▶]  step [0
 - `.mlapp` 里改了：`startupFcn` 加一行 `applyLayout(app)`；新增公开方法 `galvoStep`；`updateTileStatus` 的显示格式；
   `EnableCamButtonPushed` / `PaintButtonValueChanged` 中窗口位置各一行。
 - 在本机 R2026a 用 `createComponents` 搭了假窗口截图检查过排版；R2019a 和显微镜上的显示效果（字体、Windows 缩放）没测。
+
+## 8. Layout v3 (2026-12-02)
+
+Designed with Fengyi on a design canvas (dark/light mockups) and implemented in
+`selfmade/applyLayout.m` (rewritten) + `selfmade/tileGrid.html`; the `.mlapp` is unchanged.
+Window still 960 x 960 (left half). What is where: `V5_app_guide.md` section 2, row
+"Window layout v3"; change log: `PROGRESS_LOG.md`, 2026-12-02.
