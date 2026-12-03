@@ -6,6 +6,129 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-03: Fine focus vertical layout from the canvas
+
+Request (Fengyi): Fine focus rearranged vertically on the artboard "v3.5"; keep it as edited.
+
+- `selfmade/applyLayout.m` only (**`.mlapp` not changed**). Fine focus rows
+  {26, '1x', 26, '1x', 36, 3, 26} with row spacing 0: lens row, step row and icons evenly
+  spaced (~12 px gaps), the caption 3 px under the icons. Artboard left as Fengyi edited it.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_ffcanvas.m`.
+- Checks (R2026b, offline mode): checkcode 0 messages; screenshot matches the artboard.
+- **Not tested on the microscope.**
+
+---
+
+## 2026-12-03: bottom right from the canvas; Reset / Start aligned with the boxes above
+
+Request (Fengyi): bottom right adjusted on the artboard "v3.5"; the left / right edges of
+Reset and Start imaging must line up with the light grey boxes above.
+
+- `selfmade/applyLayout.m` only (**`.mlapp` not changed**, 640 nm Analog code not touched).
+  - Reset / Start row: padding 7 px left and right, so Reset starts at the left edge and
+    Start ends at the right edge of the 1 Move / Fine focus / Save boxes.
+  - Tile pattern: tile grid 246 -> 260 px; Lock + lamp right after Export (not at the far right).
+  - Fine focus and Save: rows {26, '1x', 26, '1x', 36, '1x', 26}, so they fill the boxes;
+    Fine focus step row centred; Save buttons 104 px, fields 84 px at the right edge.
+  - Artboard "v3.5" updated with the same positions.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_bottomright.m`.
+- Checks (R2026b, offline mode): checkcode 0 messages; screenshot: Reset left = box left
+  (491 px), Start right = box right (943 px), column 2 ends at ~937 px of 960, nothing cut off.
+- **Not tested on the microscope.**
+
+---
+
+## 2026-12-03: Fine focus / Save rows aligned; Save fields wider; 1 Move rows spread evenly
+
+Request (Fengyi): Fine focus not evenly spread vertically; Save panel buttons narrower and
+number fields wider; X / Y / Z step and Min Z evenly spread vertically and a bit larger.
+
+- `selfmade/applyLayout.m` only (**`.mlapp` not changed**, 640 nm Analog code not touched).
+  - 2 Fine focus: rows {26, 26, 36, 26} = the rows of 3 Save, so both boxes line up row by
+    row; the "Focus of this tile..." caption is centred in its row.
+  - 3 Save: Start / End fields 56 -> 84 px (buttons narrower).
+  - 1 Move: X / Y / Z step and Min Z on 4 rows of 28 px with equal '1x' gaps (top row level
+    with the arrow pad, Min Z at the bottom); labels, drop-downs and Min Z field font 13;
+    step drop-downs 92 px (so "10um  [6]" fits at font 13), label column 42 px, padding /
+    column spacing smaller so the position column keeps its width.
+  - Artboard "v3.5" updated the same way.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_ffrows.m` (Fine focus / Save),
+  `applyLayout_before_movespread.m` (1 Move rows).
+- Checks (R2026b, offline mode): checkcode 0 messages; screenshot with X = -12345.6,
+  Y = 9876.5, Z = -23456.7: positions and "10um  [6]" fully visible, nothing cut off.
+- **Not tested on the microscope.**
+
+---
+
+## 2026-12-03: larger X / Y / Z positions in 1 Move; "Z step" not bold
+
+Request (Fengyi): the current X Y Z positions can be larger; the word "Z step" not bold.
+
+- `selfmade/applyLayout.m` only (**`.mlapp` not changed**, 640 nm Analog code not touched).
+  Positions: Consolas 14 bold, right aligned, number only (`%.1f`), unit "um" in its own small
+  column (tooltips name the stage axis); step drop-downs 100 -> 84 px to make room. "Z step"
+  label normal weight. Artboard "v3.5" updated the same way.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_bigpos.m`.
+- Checks (R2026b, offline mode): checkcode 0 messages; screenshot with X = -12345.6,
+  Y = 9876.5, Z = -23456.7: all fully visible, "10um [6]" still fits in the Z step drop-down.
+- **Not tested on the microscope.**
+
+---
+
+## 2026-12-03: Tile pattern rows from the canvas (v3.5 artboard), aligned
+
+Request (Fengyi): right column adjusted on the canvas artboard "v3.5"; apply it.
+
+- `selfmade/applyLayout.m` only (**`.mlapp` not changed**, 640 nm Analog code not touched).
+  Tile pattern row 1: Vert. x Horiz., Checkpts, Create pattern (140 px); row 2: Import /
+  Export tiles (110 px each), Lock at the right; tile grid 246 px (was 188), so the module is
+  30 px taller and Tile Z & focus / Reset / Start move down 30 px. (A '1x' grid row would
+  collapse: `moduleHeight` counts '1x' as 40 px, so the grid height is fixed.)
+  The artboard got the same positions.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_tilerows.m`.
+- Checks (R2026b, offline mode): checkcode 0 messages; screenshot Light - blue: column 2 fits
+  (Start imaging bottom at ~924 px of 960), nothing cut off.
+- **Not tested on the microscope.** To check there: a pattern with more than 3 rows of tiles
+  (grid scrolls), Lock lamp turns green.
+
+---
+
+## 2026-12-03: Live channel order from the canvas (v3.5 artboard), aligned
+
+Request (Fengyi): Live channel rearranged on the canvas artboard "v3.5"; align and refine.
+
+- `selfmade/applyLayout.m` only (**`.mlapp` not changed**, 640 nm Analog code not touched).
+  Live channel top to bottom: path | filter (84 px each); heading "Channel" + wavelength
+  drop-down (full width); heading "Power level" + - [mW] + "mW"; Exp. ms above Contrast (labels
+  left aligned, fields 56 px); AFG scan / Save image / Grid; line; Paint. Groups evenly spaced.
+  The artboard "v3.5" got the same alignment (left edge 7 px, headings 12 px bold muted).
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_livealign.m`.
+- Checks (R2026b, offline mode): checkcode 0 messages; screenshot Light - blue matches the
+  artboard, nothing cut off.
+- **Not tested on the microscope.**
+
+---
+
+## 2026-12-03: layout v3.5 (short buttons; channel drop-down long)
+
+Request (Fengyi): what is the -/+ control in Live channel? (Answer: Live laser power,
+-/+ 0.5 mW; it had no unit.) In Live channel the channel switch should be long and the other
+controls short; Tile pattern buttons short too, not filling the whole width.
+
+- `selfmade/applyLayout.m` only (**`.mlapp` not changed**, 640 nm Analog code not touched).
+  - Live channel: wavelength drop-down alone on the first row, full width, font 15 bold;
+    path and filter below it (84 px each). Laser power: field 70 px between -/+, "mW" label
+    added. Exp. ms / Contrast fields 50 px. All left aligned.
+  - Tile pattern: Create pattern 150 px (Lock lamp stays at the right), Import / Export tiles
+    130 px each, left aligned.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_shortbtn.m`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_shortbtn.md`.
+- Checks (R2026b on the new microscope PC, offline mode `openAppOffline`, no hardware):
+  checkcode 0 messages; screenshot Light - blue: nothing cut off or overlapping.
+- **Not tested on the microscope.**
+
+---
+
 ## 2026-12-02: layout v3.4 (HDR table always visible, column 1 spread evenly)
 
 Request (Fengyi): show the HDR table, make the Acquisition panel longer, spread the Live
