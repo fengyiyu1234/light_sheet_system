@@ -1,22 +1,31 @@
 function applyLayout(app)
 % APPLYLAYOUT  Arrange LightSheetControl by workflow (called once from startupFcn).
 %
-%   (2026-12-02) Layout v3 ("modern" design agreed with Fengyi on the design canvas):
+%   (2026-12-02) Layout v3 ("modern" design agreed with Fengyi on the design canvas),
+%   2 columns since v3.1 (same day; the 3-column v3: _archive/.../applyLayout_before_2col.m);
+%   v3.2 (same day): line icons on the buttons (SVG written per theme, see ico / applyIcons /
+%   iconSvg; the full name is the tooltip), buttons in their own colour (c.btn), Paint in
+%   the Live channel tool row, Fengyi's canvas layout of 1 Move / Save / Beam, more themes
+%   (after VS Code, GitHub, One Dark, Dracula, Nord, Monokai, Solarized, macOS Terminal);
+%   v3.3/v3.4 (same day): Acquisition | Live channel side by side, Beam alignment below
+%   filling the rest of column 1; the HDR list is always visible as a 4 x 2 table:
 %     top bar  : title, colour theme, Shutter, one Live View button (open / stop)
-%     column 1 : Acquisition (save folder, colors + power/exposure, 640 nm mode with the
-%                Analog list only in Analog, z step, AF step + method, reset / start)
-%                Paint overview (collapsed at start)
-%     column 2 : Live channel (wavelength, laser power with arrows, filter, path,
-%                exposure, contrast, AFG scan, save image, grid)
-%                Beam alignment (galvo X/Y, excitation and detection lens as cards with
-%                arrows only, offset table, save offset)
-%     column 3 : Tile pattern (V x H, create pattern, tiles drawn where they are on the
+%     column 1 : Acquisition (save folder, colors + power/exposure, 640 nm mode, HDR table
+%                (rows = wavelengths, mW / ms; edits written back to HDPRTable), Test
+%                matrix / Stop Analog, z step, AF step + method)
+%                | Live channel (wavelength, path, filter; laser power with arrows; exposure,
+%                contrast; AFG scan, save image, grid; Paint, centre, save Paint)
+%                Beam alignment (galvo X/Y, excitation and detection lens as 2 x 2 cards
+%                with arrows only, reset galvo + save offset, offset table)
+%     column 2 : Tile pattern (V x H, create pattern, tiles drawn where they are on the
 %                sample, 3 rows visible, click a tile -> "Move the stage to tile N?")
 %                Tile Z & focus (tile, 1 Move: arrows + depth buttons + position, Min Z,
-%                depth steps; 2 Fine focus; 3 Save)
-%   Every module can be collapsed (click its title); the column widths can be dragged
-%   (the bars between the columns; double-click = default width). Theme, collapsed modules
-%   and widths are kept with setpref('LightSheetControl', ...).
+%                X / Y / Z step drop-downs (Z = depth, keys 1-6); 2 Fine focus with a step
+%                drop-down; 3 Save)
+%                Reset / Start imaging all tiles
+%   Every module can be collapsed (click its title); the width of column 1 can be dragged
+%   (the bar between the columns; double-click = default width). Theme, collapsed modules
+%   and width are kept with setpref('LightSheetControl', ...).
 %   As before (v1 2026-11-04, v2 2026-11-20) the Design View layout and the callbacks are
 %   not changed: existing components only get a new Parent / Layout and a few display
 %   properties. New buttons call the existing callbacks (or app methods). Components not
@@ -38,14 +47,15 @@ S.app = app;
 S.mods = struct();
 S.last = struct();
 S.themeKey = prefs.theme;
-S.widths = [prefs.w1 prefs.w2];
-S.defaultWidths = [250 290];
+S.widths = prefs.w1;            % width of column 1 (column 2 takes the rest)
+S.defaultWidths = 466;
 S.accentButtons = gobjects(0);
 S.softButtons = gobjects(0);
 S.boxes = gobjects(0);
 S.grids = gobjects(0);
 S.flatButtons = gobjects(0);
 S.mutedLabels = gobjects(0);
+S.icons = struct('h', {}, 'name', {}, 'size', {}, 'onAccent', {});   % see ico / applyIcons
 
 % hidden panel for the components that are not shown any more
 bin = uipanel(fig, 'Visible', 'off', 'Position', [1 1 20 20]);
@@ -55,7 +65,7 @@ root = uigridlayout(fig, [2 1], 'RowHeight', {40, '1x'}, 'ColumnWidth', {'1x'}, 
 S.root = root;
 
 %% top bar
-top = uigridlayout(root, [1 6], 'ColumnWidth', {'fit', '1x', 'fit', 140, 96, 132}, ...
+top = uigridlayout(root, [1 6], 'ColumnWidth', {'fit', '1x', 'fit', 170, 104, 132}, ...
     'RowHeight', {'1x'}, 'Padding', [6 4 6 4], 'ColumnSpacing', 8);
 S.top = top;
 S.titleLabel = uilabel(top, 'Text', 'LightSheetControl', 'FontSize', 15, 'FontWeight', 'bold');
@@ -65,43 +75,56 @@ themes = themeList();
 S.themeDrop = uidropdown(top, 'Items', themes(:, 2)', 'ItemsData', themes(:, 1)', ...
     'Value', prefs.theme, 'ValueChangedFcn', @(src, ~) setTheme(app, src.Value));
 put(app.ShutterButton, top, 1, 5);
-app.ShutterButton.Text = 'Shutter';
+S = ico(S, app.ShutterButton, 'aperture', 'Shutter open / close', 'Shutter');
 S.liveButton = uibutton(top, 'Text', 'Live View', 'FontWeight', 'bold', ...
     'ButtonPushedFcn', @(~, ~) toggleLiveView(app));
-S.liveButton.Tooltip = 'Open the camera Live View (Enable Camera) / stop it (Disable Camera: shutter and lasers stay as they are)';
 S.accentButtons(end+1) = S.liveButton;
+S = ico(S, S.liveButton, 'video', ['Open the camera Live View (Enable Camera) / stop it ', ...
+    '(Disable Camera: shutter and lasers stay as they are)'], 'Live View', 16, true);
 hide(bin, app.EnableCam, app.DisableCam);
 
-%% body: 3 columns with 2 drag bars
-body = uigridlayout(root, [1 5], 'ColumnWidth', {S.widths(1), 10, S.widths(2), 10, '1x'}, ...
+%% body: 2 columns with 1 drag bar (2026-12-02: was 3 columns)
+body = uigridlayout(root, [1 3], 'ColumnWidth', {S.widths(1), 10, '1x'}, ...
     'RowHeight', {'1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 0);
 S.body = body;
-for k = 1:3
-    S.cols(k) = uigridlayout(body, [2 1], 'ColumnWidth', {'1x'}, 'RowHeight', {100, 100}, ...
+nRows = [2 3];   % column 1: [Acquisition | Live channel (+ Paint)] side by side, Beam alignment;
+                 % column 2: Tile pattern, Tile Z & focus, Reset / Start
+for k = 1:2
+    S.cols(k) = uigridlayout(body, [nRows(k) 1], 'ColumnWidth', {'1x'}, ...
+        'RowHeight', num2cell(100 * ones(1, nRows(k))), ...
         'Padding', [2 2 4 2], 'RowSpacing', 8, 'Scrollable', 'on');
     S.cols(k).Layout.Row = 1;
     S.cols(k).Layout.Column = 2*k - 1;
 end
-for k = 1:2
-    bar = uipanel(body, 'BorderType', 'none', 'Tooltip', 'Drag to change the column width (double-click: default)');
-    bar.Layout.Row = 1;
-    bar.Layout.Column = 2*k;
-    bar.ButtonDownFcn = @(~, ~) startDrag(app, k);
-    S.bars(k) = bar;
+% (Fengyi's canvas layout, 2026-12-02) Acquisition and Live channel side by side in column 1:
+% two sub-columns S.cols(3) and S.cols(4); setModule gives both modules the same height
+S.pair = uigridlayout(S.cols(1), [1 2], 'ColumnWidth', {'1x', '1x'}, 'RowHeight', {'1x'}, ...
+    'Padding', [0 0 0 0], 'ColumnSpacing', 8);
+S.pair.Layout.Row = 1;
+for k = 3:4
+    S.cols(k) = uigridlayout(S.pair, [2 1], 'ColumnWidth', {'1x'}, 'RowHeight', {100, '1x'}, ...
+        'Padding', [0 0 0 0], 'RowSpacing', 0);
+    S.cols(k).Layout.Row = 1;
+    S.cols(k).Layout.Column = k - 2;
 end
+bar = uipanel(body, 'BorderType', 'none', 'Tooltip', 'Drag to change the column width (double-click: default)');
+bar.Layout.Row = 1;
+bar.Layout.Column = 2;
+bar.ButtonDownFcn = @(~, ~) startDrag(app, 1);
+S.bars = bar;
 body.RowHeight = {'1x'};   % (auto-placement may have added rows)
 
-%% column 1: Acquisition
-[S, g] = addModule(S, app, 'acq', 'Acquisition', 1, 1, 520, ...
-    {24, 18, 24, 24, 24, 24, 24, 0, 0, 24, 24, 14, 34}, {'1x'});
-row = uigridlayout(g, [1 3], 'ColumnWidth', {'fit', '1x', 44}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);
+%% column 1: Acquisition (Reset / Start are at the bottom of column 2)
+[S, g] = addModule(S, app, 'acq', 'Acquisition', 3, 1, 520, ...
+    {24, 18, 24, 24, 24, 24, '1x', 24, 118, 24, '1x', 24, 24, 14}, {'1x'});
+row = uigridlayout(g, [1 3], 'ColumnWidth', {32, '1x', 32}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);
 row.Layout.Row = 1;
 S.grids(end+1) = row;
 put(app.ImagesavingdirectoryButton, row, 1, 1);
-app.ImagesavingdirectoryButton.Text = 'Folder';
+S = ico(S, app.ImagesavingdirectoryButton, 'folder', 'Choose the folder for the images');
 put(app.pathEditField, row, 1, 2);
 put(app.OpenPathButton, row, 1, 3);
-app.OpenPathButton.Text = 'Open';
+S = ico(S, app.OpenPathButton, 'open', 'Open this folder in Explorer');
 hdr = uigridlayout(g, [1 3], 'ColumnWidth', {'1x', 58, 58}, 'Padding', [0 0 0 0], 'ColumnSpacing', 6);
 hdr.Layout.Row = 2;
 S.grids(end+1) = hdr;
@@ -121,140 +144,161 @@ for i = 1:4
 end
 hide(bin, app.ChoosewhichcolortoimageLabel);
 r = uigridlayout(g, [1 2], 'ColumnWidth', {'1x', 96}, 'Padding', [0 0 0 0]);
-r.Layout.Row = 7;
+r.Layout.Row = 8;
 S.grids(end+1) = r;
 put(app.Mode640nmDropDownLabel, r, 1, 1);
 app.Mode640nmDropDownLabel.Text = '640 nm mode';
 app.Mode640nmDropDownLabel.HorizontalAlignment = 'left';
 put(app.Mode640nmDropDown, r, 1, 2);
-% 640 nm Analog list and tools: shown only in Analog (CLAUDE.md rule 7: only moved;
-% the drop-down had no callback, the new one only shows/hides and greys the 640 exposure)
-put(app.HDPRTable, g, 8, 1);
-app.HDPRTable.ColumnWidth = {40, 40, 40, 40};
-app.HDPRTable.FontSize = 9;
-app.HDPRTable.Tooltip = 'Analog 640 nm: column 3 = image powers (mW) and exposures (ms); one image set per power x exposure';
+% 640 nm Analog list and tools: always shown (2026-12-02; CLAUDE.md rule 7: the Analog code
+% is not touched; the 640 mode drop-down had no callback, the new one only changes the display)
+% HDR list shown transposed (2026-12-02): rows = colors, columns = mW / ms, so the lists fit
+% the narrow column. HDPRTable stays (hidden) and keeps the data: the Analog code reads it
+% as before; syncUi copies it into this view, an edit here is written back (hdrViewEdit).
+S.hdrView = uitable(g, 'Data', cell(4, 2), 'ColumnName', {'mW'; 'ms'}, ...
+    'RowName', {'488'; '561'; '640'; '730'}, 'ColumnEditable', [true true], ...
+    'ColumnWidth', {'1x', '1x'}, 'FontSize', 10, ...
+    'Tooltip', ['Analog 640 nm: image powers (mW) and exposures (ms), e.g. "1, 5, 20"; ', ...
+    'one image set per power x exposure (the 640 nm row is used)'], ...
+    'CellEditCallback', @(~, evt) hdrViewEdit(app, evt));
+S.hdrView.Layout.Row = 9;
+hide(bin, app.HDPRTable);
 r = uigridlayout(g, [1 2], 'ColumnWidth', {'1x', '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 6);
-r.Layout.Row = 9;
+r.Layout.Row = 10;
 S.grids(end+1) = r;
 put(app.SvAFG2Button, r, 1, 1);
-app.SvAFG2Button.Text = 'Test matrix here';
+S = ico(S, app.SvAFG2Button, 'play', 'Analog 640 nm: image the power x exposure matrix here', 'Test matrix');
 put(app.StopAnalogButton, r, 1, 2);
-app.StopAnalogButton.Text = 'Stop Analog';
-S.analogRows = r;
+S = ico(S, app.StopAnalogButton, 'stop', 'Stop the Analog 640 nm run', 'Stop Analog');
 hide(bin, app.ListofLaserPowerstogenerateHDRimageMin1Max20Label);
 app.Mode640nmDropDown.ValueChangedFcn = @(~, ~) analogView(app);
-r = uigridlayout(g, [1 4], 'ColumnWidth', {'1x', 46, '1x', 50}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);
-r.Layout.Row = 10;
+r = uigridlayout(g, [1 4], 'ColumnWidth', {'fit', 46, '1x', 50}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);
+r.Layout.Row = 12;
 S.grids(end+1) = r;
 put(app.z_step_sizeumLabel, r, 1, 1);
 app.z_step_sizeumLabel.Text = 'z step um';
 app.z_step_sizeumLabel.HorizontalAlignment = 'left';
 put(app.zstack_distanceum, r, 1, 2);
 put(app.AutoFocusStepSizeumEditFieldLabel, r, 1, 3);
-app.AutoFocusStepSizeumEditFieldLabel.Text = 'AF every';
+app.AutoFocusStepSizeumEditFieldLabel.Text = 'AF step';
 app.AutoFocusStepSizeumEditFieldLabel.HorizontalAlignment = 'right';
 app.AutoFocusStepSizeumEditFieldLabel.Tooltip = ['Autofocus every this many um of the z-stack ', ...
     '(every round(AF / z step) layers; less than half a z step: no autofocus)'];
 put(app.AutoFocusStepSizeumEditField, r, 1, 4);
 r = uigridlayout(g, [1 2], 'ColumnWidth', {'fit', '1x'}, 'Padding', [0 0 0 0]);
-r.Layout.Row = 11;
+r.Layout.Row = 13;
 S.grids(end+1) = r;
 put(app.AutoFocusDropDownLabel, r, 1, 1);
 app.AutoFocusDropDownLabel.Text = 'AF method';
 put(app.AutoFocusDropDown, r, 1, 2);
 S.afHint = uilabel(g, 'Text', '', 'FontSize', 10, 'FontColor', [0.85 0.2 0.2]);
-S.afHint.Layout.Row = 12;
-r = uigridlayout(g, [1 2], 'ColumnWidth', {84, '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 6);
-r.Layout.Row = 13;
-S.grids(end+1) = r;
-put(app.ResetImagingButton, r, 1, 1);
-app.ResetImagingButton.Text = 'Reset';
-put(app.startimagealltilesButton, r, 1, 2);
-app.startimagealltilesButton.Text = 'Start imaging all tiles';
-app.startimagealltilesButton.FontWeight = 'bold';
-S.accentButtons(end+1) = app.startimagealltilesButton;
+S.afHint.Layout.Row = 14;
 
-%% column 1: Paint overview (collapsed at start)
-[S, g] = addModule(S, app, 'paint', 'Paint overview', 1, 2, 96, {24, 24}, {'1x', '1x', '1x'});
-put(app.PaintButton, g, 1, 1);
-put(app.CenterButton, g, 1, 2);
-put(app.SavepaintButton, g, 1, 3);
-S.paintHint = uilabel(g, 'Text', 'Paint on: arrows move Paint, depth buttons off', 'FontSize', 10);
-S.paintHint.Layout.Row = 2;
-S.paintHint.Layout.Column = [1 3];
-S.mutedLabels(end+1) = S.paintHint;
-paintFcn = app.PaintButton.ValueChangedFcn;
-app.PaintButton.ValueChangedFcn = @(src, evt) paintToggled(app, paintFcn, src, evt);
-hide(bin, app.PaintModePanel, app.UpButton, app.DownButton, app.LeftButton, app.RightButton);
-
-%% column 2: Live channel
-[S, g] = addModule(S, app, 'live', 'Live channel', 2, 1, 196, {24, 30, 24, 24, 24}, {'1x', '1x'});
-put(app.Lightwavelight, g, 1, 1);
-put(app.LightPathDropDown, g, 1, 2);
-hide(bin, app.WavelengthLabel, app.LightPathDropDownLabel);
-r = uigridlayout(g, [1 3], 'ColumnWidth', {30, '1x', 30}, 'Padding', [0 0 0 0], 'ColumnSpacing', 3);
-r.Layout.Row = 2; r.Layout.Column = 1;
+%% column 1, right of Acquisition: Live channel (with Paint at the bottom; no Paint module)
+[S, g] = addModule(S, app, 'live', 'Live channel', 4, 1, 196, {28, '1x', 36, '1x', 28, '1x', 34, '1x', 34}, {'1x'});
+% wavelength | path | filter in one row
+r = uigridlayout(g, [1 3], 'ColumnWidth', {'1x', '1x', '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);
+r.Layout.Row = 1;
 S.grids(end+1) = r;
-uibutton(r, 'Text', char(9664), 'Tooltip', 'Laser power - 0.5 mW', ...
-    'ButtonPushedFcn', @(~, ~) powerStep(app, -0.5));
+put(app.Lightwavelight, r, 1, 1);
+app.Lightwavelight.Tooltip = 'Wavelength of the Live View';
+put(app.LightPathDropDown, r, 1, 2);
+app.LightPathDropDown.Tooltip = 'Light path';
+put(app.Filterwheel, r, 1, 3);
+app.Filterwheel.Tooltip = 'Filter wheel';
+hide(bin, app.WavelengthLabel, app.LightPathDropDownLabel, app.LaserPowermWEditFieldLabel, ...
+    app.FilterwheelDropDownLabel);
+% laser power  - [ mW ] +
+r = uigridlayout(g, [1 3], 'ColumnWidth', {30, '1x', 30}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);
+r.Layout.Row = 3;
+S.grids(end+1) = r;
+b = uibutton(r, 'ButtonPushedFcn', @(~, ~) powerStep(app, -0.5));
+S = ico(S, b, 'minus', 'Laser power - 0.5 mW');
 put(app.LaserPower, r, 1, 2);
-app.LaserPower.FontSize = 14;
+app.LaserPower.FontSize = 16;
 app.LaserPower.HorizontalAlignment = 'center';
-app.LaserPower.Tooltip = 'Laser power (mW): type a number or use the arrows';
-uibutton(r, 'Text', char(9654), 'Tooltip', 'Laser power + 0.5 mW', ...
-    'ButtonPushedFcn', @(~, ~) powerStep(app, 0.5));
-put(app.Filterwheel, g, 2, 2);
-hide(bin, app.LaserPowermWEditFieldLabel, app.FilterwheelDropDownLabel);
-r = uigridlayout(g, [1 2], 'ColumnWidth', {'fit', '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);
-r.Layout.Row = 3; r.Layout.Column = 1;
+app.LaserPower.Tooltip = 'Laser power (mW): type a number or use - / +';
+b = uibutton(r, 'ButtonPushedFcn', @(~, ~) powerStep(app, 0.5));
+S = ico(S, b, 'plus', 'Laser power + 0.5 mW');
+% exposure | contrast
+r = uigridlayout(g, [1 4], 'ColumnWidth', {'fit', '1x', 'fit', '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);
+r.Layout.Row = 5;
 S.grids(end+1) = r;
 put(app.Exposure_timeEditFieldLabel, r, 1, 1);
 app.Exposure_timeEditFieldLabel.Text = 'Exp. ms';
 put(app.Exposure_timeEditField, r, 1, 2);
-r = uigridlayout(g, [1 2], 'ColumnWidth', {'fit', '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);
-r.Layout.Row = 3; r.Layout.Column = 2;
-S.grids(end+1) = r;
-put(app.ImagecontrastLabel, r, 1, 1);
+put(app.ImagecontrastLabel, r, 1, 3);
 app.ImagecontrastLabel.Text = 'Contrast';
-put(app.Imagecontrast, r, 1, 2);
-put(app.AFG_scanButton, g, 4, 1);
-put(app.SaveImage, g, 4, 2);
-put(app.ShowGridCheckBox, g, 5, 1);
-S.mutedLabels(end+1) = uilabel(g, 'Text', '', 'FontSize', 10);   % keeps row 5 col 2
+put(app.Imagecontrast, r, 1, 4);
+% tools: AFG scan, save image, grid
+r = uigridlayout(g, [1 4], 'ColumnWidth', {36, 36, 'fit', '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 6);
+r.Layout.Row = 7;
+S.grids(end+1) = r;
+put(app.AFG_scanButton, r, 1, 1);
+S = ico(S, app.AFG_scanButton, 'activity', 'AFG scan on / off');
+put(app.SaveImage, r, 1, 2);
+S = ico(S, app.SaveImage, 'image', 'Save image (one path)');
+put(app.ShowGridCheckBox, r, 1, 3);
+app.ShowGridCheckBox.Text = 'Grid';
+app.ShowGridCheckBox.Tooltip = 'Show a grid on the Live View';
+% rows evenly spaced ('1x' gaps); Paint at the bottom, a thin line in the gap above it
+r = uigridlayout(g, [1 4], 'ColumnWidth', {80, 36, 36, '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 6);
+r.Layout.Row = 9;
+S.grids(end+1) = r;
+sg = uigridlayout(g, [3 1], 'RowHeight', {'1x', 1, '1x'}, 'Padding', [0 0 0 0], 'RowSpacing', 0);
+sg.Layout.Row = 8;
+S.grids(end+1) = sg;
+sep = uipanel(sg, 'BorderType', 'none');
+sep.Layout.Row = 2;
+S.separators = sep;
+put(app.PaintButton, r, 1, 1);
+S = ico(S, app.PaintButton, 'brush', ['Paint overview on / off (Paint on: the arrows move ', ...
+    'the Paint view, the depth buttons and J / K are off)'], 'Paint');
+put(app.CenterButton, r, 1, 2);
+S = ico(S, app.CenterButton, 'center', 'Move the stage to the centre of the painted area');
+put(app.SavepaintButton, r, 1, 3);
+S = ico(S, app.SavepaintButton, 'save', 'Save the Paint image');
+paintFcn = app.PaintButton.ValueChangedFcn;
+app.PaintButton.ValueChangedFcn = @(src, evt) paintToggled(app, paintFcn, src, evt);
+hide(bin, app.PaintModePanel, app.UpButton, app.DownButton, app.LeftButton, app.RightButton);
 
-%% column 2: Beam alignment (galvo X/Y and lenses as cards, arrows only)
-[S, g] = addModule(S, app, 'beam', 'Beam alignment', 2, 2, 560, ...
-    {66, 66, 66, 66, 24, 118, 26}, {'1x'});
+%% column 1: Beam alignment (galvo X/Y and lenses as cards in 2 x 2, arrows only)
+[S, g] = addModule(S, app, 'beam', 'Beam alignment', 1, 2, 560, ...
+    {'1x', '1x', 32, 128}, {'1x', '1x'});   % fills column 1 below the pair
+S.mods.beam.fill = true;   % open: takes the rest of column 1 ('1x')
 stepItems = {'0.1', '0.05', '0.01', '0.005', '0.001'};   % galvo step (V), as in v2
-[S, S.galvoX, ddX] = addCard(S, g, 1, 'Galvo X', 'V', stepItems, '0.01');
-[S, S.galvoY, ddY] = addCard(S, g, 2, 'Galvo Y', 'V', stepItems, '0.01');
+[S, S.galvoX, ddX] = addCard(S, g, [1 1], 'Galvo X', 'V', stepItems, '0.01');
+[S, S.galvoY, ddY] = addCard(S, g, [1 2], 'Galvo Y', 'V', stepItems, '0.01');
 S.galvoX.minus.ButtonPushedFcn = @(~, ~) galvoStep(app, 'X', -str2double(ddX.Value));
 S.galvoX.plus.ButtonPushedFcn  = @(~, ~) galvoStep(app, 'X',  str2double(ddX.Value));
 S.galvoY.minus.ButtonPushedFcn = @(~, ~) galvoStep(app, 'Y', -str2double(ddY.Value));
 S.galvoY.plus.ButtonPushedFcn  = @(~, ~) galvoStep(app, 'Y',  str2double(ddY.Value));
-[S, S.ext] = addLensCard(S, g, 3, 'Excitation lens', app.leftButtonExt, app.rightButtonExt, app.ExtStepsizeDropDown);
-[S, S.det] = addLensCard(S, g, 4, 'Detection lens', app.leftButtonObj, app.rightButtonObj, app.ObjStepsizeDropDown);
+[S, S.ext] = addLensCard(S, g, [2 1], 'Excitation lens', app.leftButtonExt, app.rightButtonExt, app.ExtStepsizeDropDown);
+[S, S.det] = addLensCard(S, g, [2 2], 'Detection lens', app.leftButtonObj, app.rightButtonObj, app.ObjStepsizeDropDown);
 hide(bin, app.galvo_XSlider, app.galvo_XSliderLabel, app.galvo_YSlider, app.galvo_YSliderLabel, ...
     app.ExtStepsizeDropDownLabel, app.ObjStepsizeDropDownLabel, app.ExcitationLensandDetectionLensPanel);
-r = uigridlayout(g, [1 1], 'ColumnWidth', {'1x'}, 'Padding', [0 0 0 0]);
-r.Layout.Row = 5;
+% (Fengyi's canvas edit) reset galvo and save offset in one row above the offset table
+r = uigridlayout(g, [1 3], 'ColumnWidth', {130, 170, '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 6);
+r.Layout.Row = 3; r.Layout.Column = [1 2];
 S.grids(end+1) = r;
 put(app.Reset_galvo_XYButton, r, 1, 1);
-app.Reset_galvo_XYButton.Text = 'Reset galvo X/Y';
+S = ico(S, app.Reset_galvo_XYButton, 'reset', 'Galvo X and Y back to 0 V', 'Reset galvo');
+put(app.saveoffsetfordifferentcolorButton, r, 1, 2);
+S = ico(S, app.saveoffsetfordifferentcolorButton, 'save', ...
+    'Save the galvo and lens values as the offset of this color', 'Save offset');
 % offset table (rows = items, columns = colors); UITable_offset stays hidden with the data
 app.OffsetView = uitable(g, 'Data', zeros(4, 4), ...
     'RowName', {'GalvoX'; 'GalvoY'; 'Det'; 'Ext'}, ...
     'ColumnName', {'488'; '561'; '640'; '730'}, 'ColumnEditable', true(1, 4), ...
-    'ColumnWidth', {52, 52, 52, 52}, 'FontSize', 10, ...
+    'ColumnWidth', {'1x', '1x', '1x', '1x'}, 'FontSize', 11, ...
     'CellEditCallback', @(src, event) offsetViewEdit(app, event));
-app.OffsetView.Layout.Row = 6;
-put(app.saveoffsetfordifferentcolorButton, g, 7, 1);
-app.saveoffsetfordifferentcolorButton.Text = 'Save offset for this color';
+app.OffsetView.Layout.Row = 4;
+app.OffsetView.Layout.Column = [1 2];
 hide(bin, app.UITable_path, app.UITable_motor, app.UITable_offset, ...
     app.RollSlider, app.RollSliderLabel, app.RollScanButton);
 
-%% column 3: Tile pattern
-[S, g] = addModule(S, app, 'tiles', 'Tile pattern', 3, 1, 300, {24, 24, 188, 26}, {'1x'});
+%% column 2: Tile pattern
+[S, g] = addModule(S, app, 'tiles', 'Tile pattern', 2, 1, 300, {24, 24, 188, 26}, {'1x'});
 r = uigridlayout(g, [1 6], 'ColumnWidth', {'fit', 34, 'fit', 34, 'fit', 34}, ...
     'Padding', [0 0 0 0], 'ColumnSpacing', 4);
 r.Layout.Row = 1;
@@ -272,14 +316,12 @@ r = uigridlayout(g, [1 4], 'ColumnWidth', {'1x', 'fit', 20, 'fit'}, 'Padding', [
 r.Layout.Row = 2;
 S.grids(end+1) = r;
 put(app.createscanpatterncenterButton, r, 1, 1);
-app.createscanpatterncenterButton.Text = 'Create pattern (centre)';
+S = ico(S, app.createscanpatterncenterButton, 'gridplus', ...
+    'Create the V x H tile pattern around the current position', 'Create pattern');
 put(app.StatusLampLabel, r, 1, 2);
 app.StatusLampLabel.Text = 'Lock';
 put(app.StatusLamp, r, 1, 3);
 app.StatusLamp.Tooltip = 'Green: only depth moves allowed';
-S.axisLabel = uilabel(r, 'Text', 'X down, Z left (as Paint)', 'FontSize', 10);
-S.axisLabel.Layout.Column = 4;
-S.mutedLabels(end+1) = S.axisLabel;
 hide(bin, app.GreensignalwillblockmotionexceptinzaxisLabel);
 S.tileGrid = uihtml(g, 'HTMLSource', fullfile(fileparts(mfilename('fullpath')), 'tileGrid.html'), ...
     'HTMLEventReceivedFcn', @(~, evt) tilePicked(app, evt));
@@ -288,26 +330,32 @@ r = uigridlayout(g, [1 2], 'ColumnWidth', {'1x', '1x'}, 'Padding', [0 0 0 0], 'C
 r.Layout.Row = 4;
 S.grids(end+1) = r;
 put(app.importtilesButton, r, 1, 1);
+S = ico(S, app.importtilesButton, 'import', 'Import a tile list (file)', 'Import tiles');
 put(app.exporttilesButton, r, 1, 2);
+S = ico(S, app.exporttilesButton, 'export', 'Export the tile list (file)', 'Export tiles');
 % the old row table stays (hidden): refreshTileTable fills it, the grid above shows it
 app.TileTable = uitable(bin, 'ColumnName', {'#'; 'Start'; 'End'; '488'; '561'; '640'; '730'}, ...
     'RowName', {}, 'Data', cell(0, 7));
 hide(bin, app.TileStatesTextAreaLabel, app.TileStatesTextArea);
 
-%% column 3: Tile Z & focus
-[S, g] = addModule(S, app, 'tilez', 'Tile Z & focus', 3, 2, 0, {30, 220, 196, 20}, {'1x'});
+%% column 2: Tile Z & focus
+% (2026-12-02, Fengyi) names as on the sample: X / Y = lateral (stage X / stage Z),
+% Z = depth (stage Y), as Min Z and the z step of the acquisition
+[S, g] = addModule(S, app, 'tilez', 'Tile Z & focus', 2, 2, 0, {30, 196, 168, 20}, {'1x'});
 % tile header: previous / current / next (the spinner is hidden; same function as before)
-r = uigridlayout(g, [1 3], 'ColumnWidth', {32, '1x', 32}, 'Padding', [0 0 0 0]);
+r = uigridlayout(g, [1 3], 'ColumnWidth', {36, '1x', 36}, 'Padding', [0 0 0 0]);
 r.Layout.Row = 1;
 S.grids(end+1) = r;
-uibutton(r, 'Text', char(9664), 'Tooltip', 'Previous tile', 'ButtonPushedFcn', @(~, ~) tileStep(app, -1));
+b = uibutton(r, 'ButtonPushedFcn', @(~, ~) tileStep(app, -1));
+S = ico(S, b, 'left', 'Previous tile', '', 18);
 S.tileLabel = uilabel(r, 'Text', 'Tile - / -', 'FontSize', 15, 'FontWeight', 'bold', ...
     'HorizontalAlignment', 'center');
-uibutton(r, 'Text', char(9654), 'Tooltip', 'Next tile', 'ButtonPushedFcn', @(~, ~) tileStep(app, 1));
+b = uibutton(r, 'ButtonPushedFcn', @(~, ~) tileStep(app, 1));
+S = ico(S, b, 'right', 'Next tile', '', 18);
 hide(bin, app.movetotileSpinnerLabel, app.movetotileSpinner);
 
-% 1 Move
-[S, mv] = addBox(S, g, 2, '1  Move', {'1x', 24}, {144, '1x'});
+% 1 Move (Fengyi's canvas layout): arrow pad | depth J / K | X, Y, Z step + position, Min Z
+[S, mv] = addBox(S, g, 2, '1  Move', {'1x'}, {144, 54, '1x'});
 pad = uigridlayout(mv, [4 3], 'ColumnWidth', {44, 44, 44}, 'RowHeight', {44, 44, 44, 14}, ...
     'Padding', [0 0 0 0], 'RowSpacing', 3, 'ColumnSpacing', 3);
 pad.Layout.Row = 1; pad.Layout.Column = 1;
@@ -317,26 +365,18 @@ put(app.Button_3, pad, 2, 1);    % left  (Z + step)
 put(app.GetPositionButton, pad, 2, 2);
 put(app.Button_2, pad, 2, 3);    % right (Z - step)
 put(app.Button_4, pad, 3, 2);    % down  (X + step)
-app.Button.Text = char(9650);
-app.Button_4.Text = char(9660);
-app.Button_3.Text = char(9664);
-app.Button_2.Text = char(9654);
-app.GetPositionButton.Text = char(8857);
-app.GetPositionButton.Tooltip = 'Get position';
-for b = [app.Button, app.Button_2, app.Button_3, app.Button_4]
-    b.FontSize = 16;
-end
+S = ico(S, app.Button, 'up', 'Stage X - step (arrow key up)', '', 22);
+S = ico(S, app.Button_4, 'down', 'Stage X + step (arrow key down)', '', 22);
+S = ico(S, app.Button_3, 'left', 'Y + step (stage Z motor; arrow key left)', '', 22);
+S = ico(S, app.Button_2, 'right', 'Y - step (stage Z motor; arrow key right)', '', 22);
+S = ico(S, app.GetPositionButton, 'crosshair', 'Read the stage position', '', 20);
 l = uilabel(pad, 'Text', 'XY stage, arrow keys', 'FontSize', 9, 'HorizontalAlignment', 'center');
 l.Layout.Row = 4; l.Layout.Column = [1 3];
 S.mutedLabels(end+1) = l;
-right = uigridlayout(mv, [2 2], 'ColumnWidth', {54, '1x'}, 'RowHeight', {138, 14}, ...
-    'Padding', [0 0 0 0], 'ColumnSpacing', 8, 'RowSpacing', 3);
-right.Layout.Row = 1; right.Layout.Column = 2;
-S.grids(end+1) = right;
-dep = uigridlayout(right, [2 1], 'RowHeight', {'1x', '1x'}, 'Padding', [0 0 0 0], 'RowSpacing', 3);
-dep.Layout.Row = 1; dep.Layout.Column = 1;
+dep = uigridlayout(mv, [3 1], 'RowHeight', {'1x', '1x', 14}, 'Padding', [0 0 0 0], 'RowSpacing', 3);
+dep.Layout.Row = 1; dep.Layout.Column = 2;
 S.grids(end+1) = dep;
-% camera side (close, Y - step, Min Z) on top, away below (Fengyi, 2026-12-02)
+% camera side (close, Z - step, Min Z) on top, away below (Fengyi, 2026-12-02)
 put(app.Button_5, dep, 1, 1);
 put(app.Button_6, dep, 2, 1);
 app.Button_5.FontSize = 16;
@@ -344,67 +384,60 @@ app.Button_6.FontSize = 16;
 app.Button_5.FontWeight = 'bold';
 app.Button_6.FontWeight = 'bold';
 app.Button_5.IconAlignment = 'top';
-l = uilabel(right, 'Text', 'depth', 'FontSize', 9, 'HorizontalAlignment', 'center');
-l.Layout.Row = 2; l.Layout.Column = 1;
+l = uilabel(dep, 'Text', 'depth', 'FontSize', 9, 'HorizontalAlignment', 'center');
+l.Layout.Row = 3;
 S.mutedLabels(end+1) = l;
-info = uigridlayout(right, [6 1], 'RowHeight', {16, 16, 24, 14, 24, 24}, ...
-    'Padding', [0 0 0 0], 'RowSpacing', 3);
-info.Layout.Row = [1 2]; info.Layout.Column = 2;
+% X / Y / Z step drop-downs, each with its position. The Z one is new: it shows the keys
+% and sets the hidden Depth step drop-down (Inout_stepDropDown, whose Items the key code
+% checks) and runs its callback, as the keys 1-6 do.
+[~, ~, ~, keyMap] = shortcutKeys('');
+zItems = app.Inout_stepDropDown.Items;
+zText = zItems;
+for i = 1:numel(zItems)
+    j = find(strcmp(keyMap(:, 2), ['step:' zItems{i}]), 1);
+    if ~isempty(j)
+        zText{i} = sprintf('%s  [%s]', zItems{i}, upper(keyMap{j, 1}));
+    end
+end
+info = uigridlayout(mv, [5 3], 'ColumnWidth', {44, 100, '1x'}, ...
+    'RowHeight', {24, 24, 24, '1x', 24}, 'Padding', [4 0 0 0], 'RowSpacing', 8, 'ColumnSpacing', 6);
+info.Layout.Row = 1; info.Layout.Column = 3;
 S.grids(end+1) = info;
-S.depthLabel = uilabel(info, 'Text', 'Depth  -', 'FontName', 'Consolas', 'FontSize', 11);
-S.latLabel = uilabel(info, 'Text', 'Lateral  -', 'FontName', 'Consolas', 'FontSize', 11);
-mz = uigridlayout(info, [1 3], 'ColumnWidth', {'fit', 62, '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);
-S.grids(end+1) = mz;
-put(app.MinZEditFieldLabel, mz, 1, 1);
+put(app.Updown_stepDropDownLabel, info, 1, 1);
+app.Updown_stepDropDownLabel.Text = 'X step';
+put(app.Updown_stepDropDown, info, 1, 2);
+S.xVal = uilabel(info, 'Text', 'X -', 'FontName', 'Consolas', 'FontSize', 11);
+S.xVal.Layout.Row = 1; S.xVal.Layout.Column = 3;
+put(app.Leftright_stepDropDownLabel, info, 2, 1);
+app.Leftright_stepDropDownLabel.Text = 'Y step';
+put(app.Leftright_stepDropDown, info, 2, 2);
+S.yVal = uilabel(info, 'Text', 'Y -', 'FontName', 'Consolas', 'FontSize', 11);
+S.yVal.Layout.Row = 2; S.yVal.Layout.Column = 3;
+app.Updown_stepDropDown.Tooltip = 'Step of the up/down arrows (stage X)';
+app.Leftright_stepDropDown.Tooltip = 'Step of the left/right arrows (stage Z motor)';
+l = uilabel(info, 'Text', 'Z step', 'FontWeight', 'bold');
+l.Layout.Row = 3; l.Layout.Column = 1;
+S.zStep = uidropdown(info, 'Items', zText, 'ItemsData', zItems, ...
+    'Value', app.Inout_stepDropDown.Value, ...
+    'Tooltip', 'Depth step of J / K (stage Y); keys 1-6 choose it too', ...
+    'ValueChangedFcn', @(src, ~) depthStep(app, src.Value));
+S.zStep.Layout.Row = 3; S.zStep.Layout.Column = 2;
+S.zVal = uilabel(info, 'Text', 'Z -', 'FontName', 'Consolas', 'FontSize', 11, 'FontWeight', 'bold');
+S.zVal.Layout.Row = 3; S.zVal.Layout.Column = 3;
+for h = [app.Updown_stepDropDownLabel, app.Leftright_stepDropDownLabel, l]
+    h.HorizontalAlignment = 'left';
+end
+put(app.MinZEditFieldLabel, info, 5, 1);
 app.MinZEditFieldLabel.Text = 'Min Z';
+app.MinZEditFieldLabel.HorizontalAlignment = 'left';
 app.MinZEditFieldLabel.FontColor = [0.9 0.25 0.25];
 app.MinZEditFieldLabel.FontWeight = 'bold';
-put(app.MinZEditField, mz, 1, 2);
-uibutton(mz, 'Text', 'Set', 'FontSize', 10, ...
-    'Tooltip', 'Min Z = current stage depth (Y)', 'ButtonPushedFcn', @(~, ~) minZHere(app));
-S.minzLabel = uilabel(info, 'Text', '', 'FontName', 'Consolas', 'FontSize', 10);
-st = uigridlayout(info, [1 3], 'ColumnWidth', {'1x', '1x', '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 3);
-S.grids(end+1) = st;
-st2 = uigridlayout(info, [1 3], 'ColumnWidth', {'1x', '1x', '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 3);
-S.grids(end+1) = st2;
-[~, ~, ~, keyMap] = shortcutKeys('');
-isStep = startsWith(keyMap(:, 2), 'step:');
-stepVals = strrep(keyMap(isStep, 2), 'step:', '');
-stepKeys = upper(keyMap(isStep, 1));
-if isempty(stepVals)
-    stepVals = app.Inout_stepDropDown.Items(1:min(6, end))';
-    stepKeys = repmat({''}, size(stepVals));
-end
-S.stepButtons = gobjects(1, min(6, numel(stepVals)));
-S.stepValues = stepVals(:)';
-for i = 1:min(6, numel(stepVals))
-    if i <= 3
-        parent = st;
-        c = i;
-    else
-        parent = st2;
-        c = i - 3;
-    end
-    txt = strrep(stepVals{i}, 'um', '');
-    if ~isempty(stepKeys{i})
-        txt = [stepKeys{i} ': ' txt];
-    end
-    S.stepButtons(i) = uibutton(parent, 'state', 'Text', txt, 'FontSize', 10, ...
-        'Tooltip', ['Depth step ' stepVals{i}], ...
-        'ValueChangedFcn', @(src, ~) depthStep(app, stepVals{i}, src));
-    S.stepButtons(i).Layout.Column = c;
-end
-xy = uigridlayout(mv, [1 4], 'ColumnWidth', {'fit', '1x', 'fit', '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);
-xy.Layout.Row = 2; xy.Layout.Column = [1 2];
-S.grids(end+1) = xy;
-put(app.Updown_stepDropDownLabel, xy, 1, 1);
-app.Updown_stepDropDownLabel.Text = 'X step';
-put(app.Updown_stepDropDown, xy, 1, 2);
-put(app.Leftright_stepDropDownLabel, xy, 1, 3);
-app.Leftright_stepDropDownLabel.Text = 'Z step';
-put(app.Leftright_stepDropDown, xy, 1, 4);
-app.Updown_stepDropDown.Tooltip = 'Step of the up/down arrows (stage X)';
-app.Leftright_stepDropDown.Tooltip = 'Step of the left/right arrows (stage Z)';
+mz = uigridlayout(info, [1 2], 'ColumnWidth', {'1x', 32}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);
+mz.Layout.Row = 5; mz.Layout.Column = 2;
+S.grids(end+1) = mz;
+put(app.MinZEditField, mz, 1, 1);
+b = uibutton(mz, 'ButtonPushedFcn', @(~, ~) minZHere(app));
+S = ico(S, b, 'pin', 'Set Min Z = the current depth');
 hide(bin, app.Inout_stepDropDownLabel, app.Inout_stepDropDown, app.StagepositionLabel, ...
     app.XEditFieldLabel, app.YEditFieldLabel, app.ZEditFieldLabel, ...
     app.Stage_HardwareX_EditField, app.Stage_HardwareY_EditField, app.Stage_HardwareZ_EditField);
@@ -414,30 +447,45 @@ two = uigridlayout(g, [1 2], 'ColumnWidth', {'1x', '1x'}, 'RowHeight', {'1x'}, .
     'Padding', [0 0 0 0], 'ColumnSpacing', 6);
 two.Layout.Row = 3;
 S.grids(end+1) = two;
-[S, ff] = addBox(S, two, 1, '2  Fine focus', {24, 18, 26, 26, 26, '1x'}, {'1x'});
+[S, ff] = addBox(S, two, 1, '2  Fine focus', {28, 24, 32, '1x'}, {'1x'});
 ff.Parent.Parent.Layout.Column = 1;
-r = uigridlayout(ff, [1 3], 'ColumnWidth', {30, '1x', 30}, 'Padding', [0 0 0 0], 'ColumnSpacing', 3);
+r = uigridlayout(ff, [1 3], 'ColumnWidth', {36, '1x', 36}, 'Padding', [0 0 0 0], 'ColumnSpacing', 3);
 r.Layout.Row = 1;
 S.grids(end+1) = r;
-uibutton(r, 'Text', char(9664), 'Tooltip', 'Detection lens + step (same as the Beam alignment card)', ...
-    'ButtonPushedFcn', @(~, ~) pressButton(app.leftButtonObj));
-S.focusValue = uilabel(r, 'Text', '-', 'FontName', 'Consolas', 'FontSize', 13, ...
-    'HorizontalAlignment', 'center');
-uibutton(r, 'Text', char(9654), 'Tooltip', 'Detection lens - step', ...
-    'ButtonPushedFcn', @(~, ~) pressButton(app.rightButtonObj));
-S.focusStep = uilabel(ff, 'Text', '', 'FontSize', 10, 'HorizontalAlignment', 'center');
-S.focusStep.Layout.Row = 2;
+b = uibutton(r, 'ButtonPushedFcn', @(~, ~) pressButton(app.leftButtonObj));
+S = ico(S, b, 'left', 'Detection lens + step (same as the Beam alignment card)', '', 18);
+S.focusValue = uilabel(r, 'Text', '-', 'FontName', 'Consolas', 'FontSize', 14, ...
+    'FontWeight', 'bold', 'HorizontalAlignment', 'center');
+b = uibutton(r, 'ButtonPushedFcn', @(~, ~) pressButton(app.rightButtonObj));
+S = ico(S, b, 'right', 'Detection lens - step', '', 18);
+% step drop-down (new): sets the detection lens step drop-down of the Beam alignment card
+% (ObjStepsizeDropDown) and runs its callback
+r = uigridlayout(ff, [1 3], 'ColumnWidth', {'fit', 90, '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);
+r.Layout.Row = 2;
+S.grids(end+1) = r;
+S.mutedLabels(end+1) = uilabel(r, 'Text', 'step', 'FontSize', 10);
+S.focusStepDrop = uidropdown(r, 'Items', app.ObjStepsizeDropDown.Items, ...
+    'Value', app.ObjStepsizeDropDown.Value, 'Tooltip', 'Detection lens step (mm)', ...
+    'ValueChangedFcn', @(src, ~) focusStepPicked(app, src.Value));
+S.focusStep = uilabel(r, 'Text', '', 'FontSize', 10);
 S.mutedLabels(end+1) = S.focusStep;
-b = uibutton(ff, 'Text', 'Set tile focus', 'ButtonPushedFcn', @(~, ~) setTileFocus(app));
-b.Layout.Row = 3;
-b = uibutton(ff, 'Text', 'Focus = default', 'ButtonPushedFcn', @(~, ~) clearTileFocus(app));
-b.Layout.Row = 4;
-b = uibutton(ff, 'Text', 'Focus editor', 'ButtonPushedFcn', @(~, ~) focusEditor(app));
-b.Layout.Row = 5;
+% tile focus tools as icons (centred)
+r = uigridlayout(ff, [1 5], 'ColumnWidth', {'1x', 40, 40, 40, '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 8);
+r.Layout.Row = 3;
+S.grids(end+1) = r;
+b = uibutton(r, 'ButtonPushedFcn', @(~, ~) setTileFocus(app));
+b.Layout.Column = 2;
+S = ico(S, b, 'target', 'Set tile focus: this lens position for this tile and wavelength', '', 18);
+b = uibutton(r, 'ButtonPushedFcn', @(~, ~) clearTileFocus(app));
+b.Layout.Column = 3;
+S = ico(S, b, 'reset', 'Focus = default (clear the focus of this tile and wavelength)', '', 18);
+b = uibutton(r, 'ButtonPushedFcn', @(~, ~) focusEditor(app));
+b.Layout.Column = 4;
+S = ico(S, b, 'edit', 'Focus editor (all tiles)', '', 18);
 app.TileFocusInfo = uilabel(ff, 'Text', 'Focus of this tile and wavelength', 'FontSize', 9, ...
-    'WordWrap', 'on', 'VerticalAlignment', 'top');
-app.TileFocusInfo.Layout.Row = 6;
-[S, sv] = addBox(S, two, 1, '3  Save', {24, 24, 40, 24, '1x'}, {'1x', 56});
+    'WordWrap', 'on', 'VerticalAlignment', 'top', 'HorizontalAlignment', 'center');
+app.TileFocusInfo.Layout.Row = 4;
+[S, sv] = addBox(S, two, 1, '3  Save', {26, 26, 36, 26, '1x'}, {'1x', 56});
 sv.Parent.Parent.Layout.Column = 2;
 % start = smaller Y = close to the camera, end = larger Y = away (as in v2)
 put(app.saveButton_3, sv, 1, 1);
@@ -448,25 +496,43 @@ put(app.savecheckpointsButton, sv, 3, [1 2]);
 app.savecheckpointsButton.FontWeight = 'bold';
 S.accentButtons(end+1) = app.savecheckpointsButton;
 put(app.skiptilesButton, sv, 4, [1 2]);
-app.skiptilesButton.Text = 'Skip this tile';
 hide(bin, app.DeepLabel_2, app.SurfaceLabel, app.startofeachtileEditFieldLabel, app.endofeachtileEditFieldLabel);
 % status line of the shortcut keys (showKeyStatus)
 [~, keyHint] = shortcutKeys('');
-app.KeyStatusLabel = uilabel(g, 'Text', 'Keys: J/K depth, 1-6 step, S/E start/end, N save + next tile', ...
+app.KeyStatusLabel = uilabel(g, 'Text', 'Keys: J/K depth, 1-6 Z step, S/E start/end, N save + next tile', ...
     'FontSize', 10, 'FontWeight', 'bold', 'Tooltip', strjoin(keyHint, newline));
 app.KeyStatusLabel.Layout.Row = 4;
 
+%% column 2, bottom: Reset / Start imaging (moved out of Acquisition, 2026-12-02)
+r = uigridlayout(S.cols(2), [1 3], 'ColumnWidth', {100, '1x', 200}, 'RowHeight', {34}, ...
+    'Padding', [0 0 0 0], 'ColumnSpacing', 6);
+r.Layout.Row = 3;
+S.grids(end+1) = r;
+S.runBar = r;
+put(app.ResetImagingButton, r, 1, 1);
+S = ico(S, app.ResetImagingButton, 'reset', 'Reset the imaging run', 'Reset');
+put(app.startimagealltilesButton, r, 1, 3);
+app.startimagealltilesButton.FontWeight = 'bold';
+S.accentButtons(end+1) = app.startimagealltilesButton;
+S = ico(S, app.startimagealltilesButton, 'play', 'Image all tiles (z-stacks, all checked colors)', ...
+    'Start imaging all tiles', 16, true);
+rh = S.cols(2).RowHeight;
+rh{3} = 34;
+S.cols(2).RowHeight = rh;
+
 %% shortcut keys on the buttons (keys from selfmade/shortcutKeys.m)
-keyLabel(app.Button_5, keyMap, 'close', char(9650), 'Close to camera (Y - step, Min Z applies)');
-keyLabel(app.Button_6, keyMap, 'away', char(9660), 'Away from camera (Y + step)');
-setText(app.saveButton_3, 'Save start', keyOf(keyMap, 'save_start'));
-setText(app.saveButton_4, 'Save end', keyOf(keyMap, 'save_end'));
-setText(app.savecheckpointsButton, 'Save + next tile', keyOf(keyMap, 'next_tile'));
+keyLabel(app.Button_5, keyMap, 'close', char(9650), 'Close to camera (Z - step, Min Z applies)');
+keyLabel(app.Button_6, keyMap, 'away', char(9660), 'Away from camera (Z + step)');
+S = ico(S, app.saveButton_3, 'tostart', 'Save the start (close to the camera) of this tile', ...
+    withKey('Start', keyOf(keyMap, 'save_start')));
+S = ico(S, app.saveButton_4, 'toend', 'Save the end (away from the camera) of this tile', ...
+    withKey('End', keyOf(keyMap, 'save_end')));
 k = keyOf(keyMap, 'next_tile');
-if ~isempty(k)
-    app.savecheckpointsButton.Tooltip = ['Key ' k ': save checkpoints, then move to the next tile ', ...
-        '(only after start and end were saved on this tile)'];
-end
+S = ico(S, app.savecheckpointsButton, 'check', ['Key ' k ': save checkpoints, then move to ', ...
+    'the next tile (only after start and end were saved on this tile)'], ...
+    withKey('Save + next', k), 16, true);
+S = ico(S, app.skiptilesButton, 'skip', ['Skip this tile: not imaged, blank images are written ', ...
+    '(Save + next on it later makes it a normal tile again)'], 'Skip tile');
 
 %% the old panels are empty now
 hide(bin, app.TakingimagesonMbyNtileswithzstacksPanel, app.imageparametersPanel);
@@ -539,7 +605,7 @@ g = uigridlayout(pg, [numel(rows) numel(cols)], 'RowHeight', rows, 'ColumnWidth'
     'Padding', [0 0 0 0], 'RowSpacing', 5, 'ColumnSpacing', 6);
 g.Layout.Row = 2;
 S.mods.(key) = struct('panel', panel, 'pg', pg, 'hg', hg, 'btn', btn, 'sum', sumL, ...
-    'content', g, 'col', col, 'row', row, 'openH', openH, 'title', title, 'open', true);
+    'content', g, 'col', col, 'row', row, 'openH', openH, 'title', title, 'open', true, 'h', 0, 'fill', false);
 S.flatButtons(end+1) = btn;
 S.mutedLabels(end+1) = sumL;
 S.grids(end+1) = g;
@@ -566,17 +632,20 @@ end
 function [S, card, dd] = addCard(S, g, row, title, unit, items, value)
 % a card with the value and two arrow buttons (galvo X / Y)
 p = uipanel(g, 'BorderType', 'line');
-p.Layout.Row = row;
-cg = uigridlayout(p, [2 4], 'RowHeight', {'1x', 26}, 'ColumnWidth', {40, 40, '1x', 64}, ...
+p.Layout.Row = row(1);   % row = [row column] in a 2-column grid
+p.Layout.Column = row(end);
+cg = uigridlayout(p, [2 4], 'RowHeight', {'1x', 28}, 'ColumnWidth', {40, 40, '1x', 64}, ...
     'Padding', [8 4 8 6], 'RowSpacing', 2, 'ColumnSpacing', 4);
 l = uilabel(cg, 'Text', title, 'FontSize', 11);
 l.Layout.Column = [1 2];
-v = uilabel(cg, 'Text', '-', 'FontName', 'Consolas', 'FontSize', 16, 'FontWeight', 'bold', ...
+v = uilabel(cg, 'Text', '-', 'FontName', 'Consolas', 'FontSize', 18, 'FontWeight', 'bold', ...
     'HorizontalAlignment', 'right');
 v.Layout.Column = [3 4];
-card.minus = uibutton(cg, 'Text', char(9664));
+card.minus = uibutton(cg);
+S = ico(S, card.minus, 'left', [title ' - step']);
 card.minus.Layout.Row = 2; card.minus.Layout.Column = 1;
-card.plus = uibutton(cg, 'Text', char(9654));
+card.plus = uibutton(cg);
+S = ico(S, card.plus, 'right', [title ' + step']);
 card.plus.Layout.Row = 2; card.plus.Layout.Column = 2;
 s = uilabel(cg, 'Text', ['step ' unit], 'FontSize', 10, 'HorizontalAlignment', 'right');
 s.Layout.Row = 2; s.Layout.Column = 3;
@@ -593,19 +662,20 @@ end
 function [S, card] = addLensCard(S, g, row, title, minusBtn, plusBtn, dd)
 % a card for a lens: the existing left/right buttons and step drop-down are moved into it
 p = uipanel(g, 'BorderType', 'line');
-p.Layout.Row = row;
-cg = uigridlayout(p, [2 4], 'RowHeight', {'1x', 26}, 'ColumnWidth', {40, 40, '1x', 64}, ...
+p.Layout.Row = row(1);
+p.Layout.Column = row(end);
+cg = uigridlayout(p, [2 4], 'RowHeight', {'1x', 28}, 'ColumnWidth', {40, 40, '1x', 64}, ...
     'Padding', [8 4 8 6], 'RowSpacing', 2, 'ColumnSpacing', 4);
 l = uilabel(cg, 'Text', title, 'FontSize', 11);
 l.Layout.Column = [1 2];
-v = uilabel(cg, 'Text', '-', 'FontName', 'Consolas', 'FontSize', 16, 'FontWeight', 'bold', ...
+v = uilabel(cg, 'Text', '-', 'FontName', 'Consolas', 'FontSize', 18, 'FontWeight', 'bold', ...
     'HorizontalAlignment', 'right');
 v.Layout.Column = [3 4];
 % (as in v2: left arrow = 1PR +step, right arrow = 1PR -step; callbacks unchanged)
 put(minusBtn, cg, 2, 1);
-minusBtn.Text = char(9664);
+S = ico(S, minusBtn, 'left', [title ' + step (1PR +step)']);
 put(plusBtn, cg, 2, 2);
-plusBtn.Text = char(9654);
+S = ico(S, plusBtn, 'right', [title ' - step (1PR -step)']);
 s = uilabel(cg, 'Text', 'step mm', 'FontSize', 10, 'HorizontalAlignment', 'right');
 s.Layout.Row = 2; s.Layout.Column = 3;
 put(dd, cg, 2, 4);
@@ -627,12 +697,89 @@ end
 btn.Tooltip = tip;
 end
 
-function setText(btn, txt, k)
+function s = withKey(txt, k)
+% button text with its shortcut key, e.g. 'Start [S]'
 if isempty(k)
-    btn.Text = txt;
+    s = txt;
 else
-    btn.Text = [txt ' [' k ']'];
+    s = [txt ' [' k ']'];
 end
+end
+
+function S = ico(S, h, name, tip, txt, sz, onAccent)
+% give button h an icon (drawn in applyIcons in the theme colours), a tooltip and a text
+% ('' = icon only). sz = icon size in px (default 16); onAccent = icon in the accent text colour
+if nargin < 5, txt = ''; end
+if nargin < 6 || isempty(sz), sz = 16; end
+if nargin < 7, onAccent = false; end
+h.Text = txt;
+h.Tooltip = tip;
+S.icons(end+1) = struct('h', h, 'name', name, 'size', sz, 'onAccent', onAccent);
+end
+
+function applyIcons(S, c)
+% write the icons as SVG files in the theme colour (tempdir, once per theme) and set them
+d = fullfile(tempdir, 'LightSheetIcons');
+if ~exist(d, 'dir')
+    mkdir(d);
+end
+for i = 1:numel(S.icons)
+    e = S.icons(i);
+    if ~isvalid(e.h)
+        continue;
+    end
+    if e.onAccent
+        col = c.acTxHex;
+    else
+        col = c.txHex;
+    end
+    f = fullfile(d, sprintf('%s_%d_%s.svg', e.name, e.size, col(2:end)));
+    if ~exist(f, 'file')
+        fid = fopen(f, 'w');
+        fprintf(fid, '%s', iconSvg(e.name, e.size, col));
+        fclose(fid);
+    end
+    e.h.Icon = f;
+end
+end
+
+function s = iconSvg(name, sz, col)
+% line icons on a 24 x 24 grid (2 px strokes, round ends), drawn for this app
+switch name
+    case 'folder',    p = '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
+    case 'open',      p = '<path d="M14 3h7v7"/><path d="M10 14L21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/>';
+    case 'left',      p = '<path d="M15 18l-6-6 6-6"/>';
+    case 'right',     p = '<path d="M9 18l6-6-6-6"/>';
+    case 'up',        p = '<path d="M18 15l-6-6-6 6"/>';
+    case 'down',      p = '<path d="M6 9l6 6 6-6"/>';
+    case 'minus',     p = '<path d="M5 12h14"/>';
+    case 'plus',      p = '<path d="M12 5v14"/><path d="M5 12h14"/>';
+    case 'crosshair', p = '<circle cx="12" cy="12" r="8"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>';
+    case 'activity',  p = '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>';
+    case 'image',     p = '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>';
+    case 'save',      p = '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/>';
+    case 'reset',     p = '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/>';
+    case 'gridplus',  p = '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M17.5 14v7M14 17.5h7"/>';
+    case 'import',    p = '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>';
+    case 'export',    p = '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/>';
+    case 'target',    p = '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>';
+    case 'edit',      p = '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>';
+    case 'pin',       p = '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>';
+    case 'skip',      p = '<path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/>';
+    case 'play',      p = '<path d="M6 4l14 8-14 8z"/>';
+    case 'stop',      p = '<rect x="5" y="5" width="14" height="14" rx="2"/>';
+    case 'check',     p = '<path d="M20 6L9 17l-5-5"/>';
+    case 'tostart',   p = '<path d="M5 3h14"/><path d="M12 21V7"/><path d="M7 12l5-5 5 5"/>';
+    case 'toend',     p = '<path d="M5 21h14"/><path d="M12 3v14"/><path d="M7 12l5 5 5-5"/>';
+    case 'brush',     p = '<path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/>';
+    case 'center',    p = '<circle cx="12" cy="12" r="3"/><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>';
+    case 'aperture',  p = '<circle cx="12" cy="12" r="9"/><path d="M14.31 8l5.74 9.94M9.69 8h11.48M7.38 12l5.74-9.94M9.69 16L3.95 6.06M14.31 16H2.83M16.62 12l-5.74 9.94"/>';
+    case 'video',     p = '<path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>';
+    otherwise,        p = '<circle cx="12" cy="12" r="9"/>';
+end
+s = sprintf(['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 24 24" ', ...
+    'fill="none" stroke="%s" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">%s</svg>'], ...
+    sz, sz, col, p);
 end
 
 function k = keyOf(keyMap, action)
@@ -666,18 +813,49 @@ else
     m.btn.Text = [char(9656) '  ' upper(m.title)];
     h = 36;
 end
+m.h = h;
 rh = S.cols(m.col).RowHeight;
-rh{m.row} = h;
+if open && m.fill
+    rh{m.row} = '1x';      % Beam alignment: the rest of column 1 (its cards share it)
+else
+    rh{m.row} = h;
+end
 S.cols(m.col).RowHeight = rh;
 S.mods.(key) = m;
+% Acquisition | Live channel side by side (sub-columns 3 and 4): the pair row gets the
+% height of the taller content (its '1x' gaps counted as 24 px); an open module fills it,
+% so both have the same height, their bottoms line up and the '1x' gaps spread the rows
+% evenly; both collapsed: 36 px
+if m.col >= 3
+    hp = 36;
+    keys = fieldnames(S.mods);
+    for i = 1:numel(keys)
+        p = S.mods.(keys{i});
+        if p.col < 3
+            continue;
+        end
+        if p.open                                   % (row 2 of a sub-column = empty filler)
+            S.cols(p.col).RowHeight = {'1x', 0};
+            hp = max(hp, moduleHeight(p, 24));
+        else
+            S.cols(p.col).RowHeight = {36, '1x'};
+        end
+    end
+    r1 = S.cols(1).RowHeight;
+    r1{1} = hp;
+    S.cols(1).RowHeight = r1;
+end
 setappdata(app.UIFigure, 'lsLayout', S);
 end
 
-function h = moduleHeight(m)
-% open height of a module from its content rows (all rows have a height in pixels)
+function h = moduleHeight(m, gap)
+% open height of a module from its content rows; a '1x' row counts as gap px (default 40)
+if nargin < 2
+    gap = 40;
+end
 rh = m.content.RowHeight;
 num = cellfun(@isnumeric, rh);
-h = sum([rh{num}]) + m.content.RowSpacing * (numel(rh) - 1) + nnz(~num) * 40 + ...
+h = sum([rh{num}]) + m.content.RowSpacing * (numel(rh) - 1) + nnz(~num) * gap + ...
     m.pg.RowHeight{1} + m.pg.RowSpacing + m.pg.Padding(2) + m.pg.Padding(4) + 4;
 end
 
@@ -701,7 +879,7 @@ function dragMove(app, k, x0, w0)
 fig = app.UIFigure;
 S = getappdata(fig, 'lsLayout');
 w = round(w0 + fig.CurrentPoint(1) - x0);
-lim = [200 420; 240 480];
+lim = [360 600];
 S.widths(k) = min(max(w, lim(k, 1)), lim(k, 2));
 setappdata(fig, 'lsLayout', S);
 applyWidths(app);
@@ -718,15 +896,13 @@ function applyWidths(app)
 S = getappdata(app.UIFigure, 'lsLayout');
 cw = S.body.ColumnWidth;
 cw{1} = S.widths(1);
-cw{3} = S.widths(2);
 S.body.ColumnWidth = cw;
 end
 
 function p = loadPrefs()
 p.theme = 'light-blue';
 p.collapsed = {'paint'};
-p.w1 = 250;
-p.w2 = 290;
+p.w1 = 466;
 g = 'LightSheetControl';
 try
     if ispref(g, 'theme') && any(strcmp(themeList(), getpref(g, 'theme')))
@@ -735,10 +911,9 @@ try
     if ispref(g, 'collapsed')
         p.collapsed = cellstr(getpref(g, 'collapsed'));
     end
-    if ispref(g, 'widths')
-        w = getpref(g, 'widths');
-        p.w1 = min(max(w(1), 200), 420);
-        p.w2 = min(max(w(2), 240), 480);
+    if ispref(g, 'width2col')   % (the 3-column widths, pref 'widths', are not used)
+        w = getpref(g, 'width2col');
+        p.w1 = min(max(w(1), 360), 600);
     end
 catch
 end
@@ -754,7 +929,7 @@ for i = 1:numel(keys)
     end
 end
 try
-    setpref('LightSheetControl', {'theme', 'collapsed', 'widths'}, {S.themeKey, closed, S.widths});
+    setpref('LightSheetControl', {'theme', 'collapsed', 'width2col'}, {S.themeKey, closed, S.widths});
 catch err
     fprintf('applyLayout: preferences not saved (%s)\n', err.message);
 end
@@ -808,29 +983,36 @@ end
 end
 
 function analogView(app)
-% Mode 640 nm: in Analog show the HDR list (powers x exposures) and the Analog tools and
-% grey the 640 nm exposure (not used in Analog; the 640 nm power stays: it is the
-% reference power). Only display: the Analog imaging code is not touched.
-S = getappdata(app.UIFigure, 'lsLayout');
-g = S.mods.acq.content;
-rh = g.RowHeight;
+% Mode 640 nm: in Analog the 640 nm exposure is greyed (not used; the 640 nm power stays:
+% it is the reference power). The HDR list and the Analog tools are always shown and
+% editable (2026-12-02). Only display: the Analog imaging code is not touched.
 an = strcmp(app.Mode640nmDropDown.Value, 'Analog');
 if an
-    rh{8} = 84;
-    rh{9} = 24;
     app.Exposure_640EditField.Enable = 'off';
     app.Exposure_640EditField.Tooltip = 'Not used in Analog (exposures come from the list below)';
 else
-    rh{8} = 0;
-    rh{9} = 0;
     app.Exposure_640EditField.Enable = 'on';
     app.Exposure_640EditField.Tooltip = '';
 end
-app.HDPRTable.Visible = an;
-S.analogRows.Visible = an;
-g.RowHeight = rh;
-setappdata(app.UIFigure, 'lsLayout', S);
-setModule(app, 'acq', S.mods.acq.open);
+end
+
+function hdrViewEdit(app, evt)
+% an edit in the transposed HDR view goes into HDPRTable (row 1 = mW, row 2 = ms; column =
+% color), as text like a typed entry there; the Analog code reads HDPRTable as before
+d = app.HDPRTable.Data;
+r = evt.Indices(1);
+c = evt.Indices(2);
+if ~iscell(d) || size(d, 1) < c || size(d, 2) < r
+    syncUi(app);   % unexpected format: show HDPRTable again, change nothing
+    return;
+end
+v = evt.NewData;
+if isnumeric(v)
+    v = num2str(v);
+end
+d{c, r} = char(v);
+app.HDPRTable.Data = d;
+syncUi(app);
 end
 
 function paintToggled(app, paintFcn, src, evt)
@@ -876,10 +1058,23 @@ end
 selectTileFromTable(app, struct('Indices', [n 1]));
 end
 
-function depthStep(app, v, src)
-% depth step buttons (keys 1-6): set the hidden Depth step drop-down and run its callback
-src.Value = true;
+function depthStep(app, v)
+% Z step drop-down (depth; keys 1-6 do the same): set the hidden Depth step drop-down
+% and run its callback
 dd = app.Inout_stepDropDown;
+if any(strcmp(dd.Items, v))
+    dd.Value = v;
+    fcn = dd.ValueChangedFcn;
+    if isa(fcn, 'function_handle')
+        fcn(dd, []);
+    end
+end
+syncUi(app);
+end
+
+function focusStepPicked(app, v)
+% Fine focus step drop-down: set the detection lens step drop-down and run its callback
+dd = app.ObjStepsizeDropDown;
 if any(strcmp(dd.Items, v))
     dd.Value = v;
     fcn = dd.ValueChangedFcn;
@@ -911,12 +1106,22 @@ end
 %% ---------------------------------------------------------------- theme
 
 function t = themeList()
-t = {'dark-blue', 'Dark - blue'; 'dark-teal', 'Dark - teal'; 'graphite-violet', 'Graphite - violet'; ...
-    'midnight-amber', 'Midnight - amber'; 'light-blue', 'Light - blue'; 'light-paper', 'Light - paper'};
+% (2026-12-02) besides the first six: palettes after well-known editor / terminal themes
+% (their published colours, mapped to background / panel / box / border / text / muted /
+% accent / text on accent / ok)
+t = {'light-blue', 'Light - blue'; 'light-paper', 'Light - paper'; ...
+    'dark-blue', 'Dark - blue'; 'dark-teal', 'Dark - teal'; 'graphite-violet', 'Graphite - violet'; ...
+    'midnight-amber', 'Midnight - amber'; ...
+    'vscode-light', 'VS Code Light+'; 'vscode-dark', 'VS Code Dark+'; ...
+    'github-light', 'GitHub Light'; 'github-dark', 'GitHub Dark'; ...
+    'one-dark', 'One Dark'; 'dracula', 'Dracula'; 'nord', 'Nord'; 'monokai', 'Monokai'; ...
+    'solarized-light', 'Solarized Light'; 'solarized-dark', 'Solarized Dark'; ...
+    'terminal-pro', 'macOS Terminal Pro'};
 end
 
 function c = themeColors(key)
 hex = @(s) sscanf(s(2:end), '%2x')' / 255;
+%        bg         sf         sf2        bd         tx         mu         ac         acTx       ok     dark
 switch key
     case 'dark-blue'
         v = {'#0E1014', '#161920', '#1D2129', '#2C323D', '#E7E9EE', '#A0A8B6', '#5B9BFF', '#0B1220', '#3DD68C', true};
@@ -928,6 +1133,28 @@ switch key
         v = {'#0B0E14', '#121722', '#18202D', '#28324A', '#E8ECF4', '#A1ABC0', '#F5B13D', '#1F1503', '#3DD68C', true};
     case 'light-paper'
         v = {'#F3F0EA', '#FFFDF9', '#F8F4EE', '#E2DBCF', '#1D1A16', '#615A4F', '#0F766E', '#FFFFFF', '#3F7F1F', false};
+    case 'vscode-light'
+        v = {'#F3F3F3', '#FFFFFF', '#F8F8F8', '#E5E5E5', '#1F1F1F', '#616161', '#005FB8', '#FFFFFF', '#388A34', false};
+    case 'vscode-dark'
+        v = {'#181818', '#1F1F1F', '#252526', '#3C3C3C', '#CCCCCC', '#9D9D9D', '#0078D4', '#FFFFFF', '#89D185', true};
+    case 'github-light'
+        v = {'#F6F8FA', '#FFFFFF', '#F6F8FA', '#D0D7DE', '#1F2328', '#59636E', '#0969DA', '#FFFFFF', '#1A7F37', false};
+    case 'github-dark'
+        v = {'#010409', '#0D1117', '#151B23', '#30363D', '#E6EDF3', '#9198A1', '#2F81F7', '#FFFFFF', '#3FB950', true};
+    case 'one-dark'
+        v = {'#21252B', '#282C34', '#2C313A', '#3E4451', '#ABB2BF', '#8B929E', '#61AFEF', '#1E2127', '#98C379', true};
+    case 'dracula'
+        v = {'#191A21', '#282A36', '#303241', '#44475A', '#F8F8F2', '#A7ABBE', '#BD93F9', '#191A21', '#50FA7B', true};
+    case 'nord'
+        v = {'#2E3440', '#3B4252', '#434C5E', '#4C566A', '#ECEFF4', '#B8C0CE', '#88C0D0', '#2E3440', '#A3BE8C', true};
+    case 'monokai'
+        v = {'#1E1F1C', '#272822', '#2F3029', '#49483E', '#F8F8F2', '#A8A38A', '#A6E22E', '#1E1F1C', '#A6E22E', true};
+    case 'solarized-light'
+        v = {'#EEE8D5', '#FDF6E3', '#F5EEDA', '#D8D0B8', '#073642', '#586E75', '#1E6FA8', '#FDF6E3', '#6F7F00', false};
+    case 'solarized-dark'
+        v = {'#00212B', '#002B36', '#073642', '#1D4B57', '#EEE8D5', '#93A1A1', '#268BD2', '#FDF6E3', '#859900', true};
+    case 'terminal-pro'
+        v = {'#000000', '#111111', '#1A1A1A', '#333333', '#F2F2F2', '#A6A6A6', '#0A84FF', '#FFFFFF', '#32D74B', true};
     otherwise   % light-blue
         v = {'#EEF0F4', '#FFFFFF', '#F6F7F9', '#DCE0E6', '#14181F', '#566070', '#2160E0', '#FFFFFF', '#13985A', false};
 end
@@ -938,6 +1165,12 @@ for i = 1:numel(names)
 end
 c.dark = v{end};
 c.acSoft = 0.72 * c.sf + 0.28 * c.ac;
+% buttons: a tint of the accent on light themes, a lighter grey on dark themes
+if c.dark
+    c.btn = 0.82 * c.sf2 + 0.18 * c.tx;
+else
+    c.btn = 0.86 * c.sf2 + 0.14 * c.ac;
+end
 end
 
 function setTheme(app, key)
@@ -954,7 +1187,7 @@ try
 catch
 end
 fig.Color = c.bg;
-set([S.root, S.top, S.body, S.cols], 'BackgroundColor', c.bg);
+set([S.root, S.top, S.body, S.cols, S.pair], 'BackgroundColor', c.bg);
 set(S.bars, 'BackgroundColor', c.bg);
 keys = fieldnames(S.mods);
 for i = 1:numel(keys)
@@ -964,6 +1197,7 @@ for i = 1:numel(keys)
 end
 g = S.grids(isvalid(S.grids));
 set(g, 'BackgroundColor', c.sf);
+S.runBar.BackgroundColor = c.bg;   % Reset / Start sit on the window background
 for i = 1:numel(S.boxes)
     if isvalid(S.boxes(i))
         S.boxes(i).BackgroundColor = c.sf2;
@@ -972,11 +1206,18 @@ for i = 1:numel(S.boxes)
         set(kids, 'BackgroundColor', c.sf2);
     end
 end
+% buttons: their own colour, so they stand out from the panels (2026-12-02)
+btns = [findall(fig, 'Type', 'uibutton'); findall(fig, 'Type', 'uistatebutton')];
+special = [S.flatButtons(:); S.accentButtons(:); app.Button_5; app.Button_6];
+btns = btns(~ismember(btns, special));
+set(btns, 'BackgroundColor', c.btn, 'FontColor', c.tx);
 set(S.flatButtons(isvalid(S.flatButtons)), 'BackgroundColor', c.sf, 'FontColor', c.mu);
 set(S.mutedLabels(isvalid(S.mutedLabels)), 'FontColor', c.mu);
 set(S.accentButtons(isvalid(S.accentButtons)), 'BackgroundColor', c.ac, 'FontColor', c.acTx);
 set([app.Button_5, app.Button_6], 'BackgroundColor', c.acSoft, 'FontColor', c.tx);
 app.Button_5.Icon = cameraIcon(c.tx, c.acSoft);
+S.separators.BackgroundColor = c.bd;
+applyIcons(S, c);
 set([app.TakingimagesonMbyNtileswithzstacksPanel, app.ExcitationLensandDetectionLensPanel, ...
     app.PaintModePanel], 'BackgroundColor', c.sf);
 S.titleLabel.FontColor = c.tx;
@@ -1074,34 +1315,39 @@ try
     x = app.Stage_HardwareX_EditField.Value;
     y = app.Stage_HardwareY_EditField.Value;
     z = app.Stage_HardwareZ_EditField.Value;
-    L = setIf(L, 'depth', S.depthLabel, sprintf('Depth  %.1f um', y));
-    L = setIf(L, 'lat', S.latLabel, sprintf('X %.1f  Z %.1f', x, z));
-    stepUm = umOf(app.Inout_stepDropDown.Value);
-    left = y - app.MinZEditField.Value;
-    L = setIf(L, 'minz', S.minzLabel, sprintf('%.1f um to Min Z', left));
-    near = left <= 2 * stepUm;
-    if ~isfield(L, 'near') || L.near ~= near
-        if near
-            S.minzLabel.FontColor = [0.9 0.25 0.25];
-        else
-            S.minzLabel.FontColor = c.mu;
+    % (2026-12-02) names as on the sample: X = stage X, Y = stage Z, Z = depth (stage Y)
+    L = setIf(L, 'px', S.xVal, sprintf('X %.1f um', x));
+    L = setIf(L, 'py', S.yVal, sprintf('Y %.1f um', z));
+    L = setIf(L, 'pz', S.zVal, sprintf('Z %.1f um', y));
+
+    % HDR view (transposed copy of HDPRTable, which keeps the data)
+    hd = app.HDPRTable.Data;
+    if ~isfield(L, 'hdr') || ~isequal(L.hdr, hd)
+        if iscell(hd) && size(hd, 1) >= 2 && size(hd, 2) >= 4
+            S.hdrView.Data = hd(1:2, 1:4)';
         end
-        L.near = near;
+        L.hdr = hd;
     end
 
-    % depth step buttons follow the drop-down (also when set by the keys 1-6)
+    % toggle buttons (Shutter, AFG scan, Paint): accent tint while on
+    tg = [app.ShutterButton, app.AFG_scanButton, app.PaintButton];
+    on = logical([tg.Value]);
+    if ~isfield(L, 'tg') || ~isequal(L.tg, on)
+        set(tg(on), 'BackgroundColor', c.acSoft);
+        set(tg(~on), 'BackgroundColor', c.btn);
+        L.tg = on;
+    end
+
+    % the Z step drop-down follows the Depth step drop-down (also when set by the keys 1-6)
     v = app.Inout_stepDropDown.Value;
     if ~isfield(L, 'step') || ~strcmp(L.step, v)
-        for i = 1:numel(S.stepButtons)
-            on = strcmp(S.stepValues{i}, v);
-            S.stepButtons(i).Value = on;
-            if on
-                S.stepButtons(i).BackgroundColor = c.acSoft;
-            else
-                S.stepButtons(i).BackgroundColor = c.sf;
-            end
-        end
+        S.zStep.Value = v;
         L.step = v;
+    end
+    v = app.ObjStepsizeDropDown.Value;
+    if ~isfield(L, 'fstep') || ~strcmp(L.fstep, v)
+        S.focusStepDrop.Value = v;
+        L.fstep = v;
     end
 
     % galvo and lens values (UITable_path: GalvoX, GalvoY, Excitation, Detection)
@@ -1113,8 +1359,7 @@ try
         L = setIf(L, 'dt', S.det.value, sprintf('%.4f mm', d(4)));
         L = setIf(L, 'ff', S.focusValue, sprintf('%.4f', d(4)));
     end
-    L = setIf(L, 'fs', S.focusStep, ['step ' app.ObjStepsizeDropDown.Value ' mm  (' ...
-        app.Lightwavelight.Value ')']);
+    L = setIf(L, 'fs', S.focusStep, ['mm  (' app.Lightwavelight.Value ')']);
 
     % autofocus step hint
     zs = app.zstack_distanceum.Value;
@@ -1157,18 +1402,6 @@ function L = setIf(L, f, h, txt)
 if ~isfield(L, f) || ~isequal(L.(f), txt)
     h.Text = txt;
     L.(f) = txt;
-end
-end
-
-function um = umOf(s)
-um = NaN;
-s = char(s);
-if endsWith(s, 'um')
-    um = str2double(s(1:end-2));
-elseif endsWith(s, 'mm')
-    um = 1000 * str2double(s(1:end-2));
-elseif endsWith(s, 'cm')
-    um = 10000 * str2double(s(1:end-2));
 end
 end
 

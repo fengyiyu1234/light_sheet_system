@@ -6,6 +6,115 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-02: layout v3.4 (HDR table always visible, column 1 spread evenly)
+
+Request (Fengyi): show the HDR table, make the Acquisition panel longer, spread the Live
+channel buttons evenly; overall a better vertical distribution of column 1.
+
+- `selfmade/applyLayout.m` only (**`.mlapp` not changed**, 640 nm Analog code not touched).
+  - HDR table always shown in Acquisition as a **4 x 2 view** (rows 488/561/640/730, columns
+    mW / ms; `S.hdrView`). `HDPRTable` itself is unchanged (hidden, still read by the imaging
+    code); edits in the view are written back to it (`hdrViewEdit`), and `syncUi` copies
+    `HDPRTable` into the view. Test matrix / Stop Analog always visible. In Analog only the
+    640 nm exposure field is greyed.
+  - Acquisition taller (spacer rows); Live channel rows spread evenly; pair height = the
+    taller open module; Beam alignment fills the rest of column 1 (taller cards, value font
+    18, offset table columns fill the width).
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_vspread.m`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_vspread.md`.
+- Checks (R2026b, offline mode): checkcode 0 messages; screenshots Light - blue / Nord: HDR
+  table without scrollbar, nothing cut off, column bottoms aligned; edit of the 640 row in
+  the view -> `HDPRTable{1,3} = '2, 4, 8'`, `{2,3}` unchanged. New artboard "v3.4" on the canvas.
+- **Not tested on the microscope.** To check there: edit HDR values in the view, then run
+  an Analog acquisition and confirm the powers / exposures used.
+
+---
+
+## 2026-12-02: layout v3.3 (Acquisition | Live channel side by side)
+
+Request (Fengyi): layout changed again on the canvas (artboard "v3.2"); align and refine.
+Edits read from the artboard: Acquisition and Live channel side by side in column 1 (Live
+narrow: 3 drop-downs in one row, Paint at the bottom), Beam alignment below; "AF every" ->
+"AF step"; "X down, Y left" hint removed.
+
+- `selfmade/applyLayout.m` only (**`.mlapp` not changed**, 640 nm Analog code not touched).
+  Details: `V5_app_guide.md` section 2, row "Window layout v3.3". Refinement: both side-by-side
+  modules get the same height (bottoms aligned, also when Analog opens the HDR table).
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_pair.m`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_pair.md`.
+- Checks (R2026b, offline mode): checkcode 0 messages; screenshots Light - blue / VS Code Dark+:
+  nothing overlaps or is cut off; column 1 = 321 (pair) + 329 (Beam); Paint toggle tint works.
+  New artboard "v3.3" on the design canvas.
+- **Not tested on the microscope.** To check there: Analog mode (HDR table in the narrow
+  Acquisition), collapse Acquisition / Live channel (the other keeps its height).
+
+---
+
+## 2026-12-02: layout v3.2 (icons, button colours, Paint in Live channel, more themes)
+
+Request (Fengyi): Paint overview open did not fit -> put Paint into Live channel (option 1),
+hint text removed; keep the edits made on the canvas artboard "v3.1: 2 columns" and refine the
+alignment; "too ugly, all buttons are text": icons where possible, names as tooltips, buttons
+in a colour different from the background; themes after VS Code, macOS Terminal etc.
+
+- `selfmade/applyLayout.m` only (**`.mlapp` not changed**, 640 nm Analog code not touched; the
+  Analog buttons only got icons). Details: `V5_app_guide.md` section 2, row "Window layout v3.2".
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_icons.m`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_icons.md`.
+- Checks (R2026b, offline mode): SVG icons on `uibutton` tested first (sharp, fixed size);
+  checkcode 0 messages; screenshots Light - blue and VS Code Dark+: nothing overlaps, column 1
+  825 px (fits, Paint included), column 2 838 px; Paint on -> Paint button accent tint. The
+  layout is on the design canvas as artboard "v3.2: icons + button colours" (icons inlined).
+- **Not tested on the microscope.** To check there: every icon button does what its tooltip
+  says (hover each); Shutter / AFG scan / Paint tint while on; all 17 themes readable.
+
+---
+
+## 2026-12-02: layout v3.1 (2 columns, step drop-downs)
+
+Request (Fengyi): 3 columns -> 2; Z step had both a drop-down and buttons: make every step a
+drop-down + shortcut keys; Fine focus step as a drop-down. Edits made by Fengyi on the 1:1 drag
+artboard of the design canvas ("LightSheetControl UI 示意图", artboard "App 1:1"): "X .. Z .." ->
+"X .. Y ..", "um to Min Z" line removed, Reset / Start moved to the bottom right.
+
+- `selfmade/applyLayout.m` only (**`.mlapp` not changed**, 640 nm Analog code not touched).
+  Layout: see `V5_app_guide.md` section 2, row "Window layout v3.1". New Z step drop-down and
+  Fine focus step drop-down only set the existing drop-downs and run their callbacks
+  (`depthStep`, new `focusStepPicked`); `syncUi` keeps them in step with the keys 1-6.
+  Removed: depth step buttons, Min Z distance label, `umOf`. Width pref is now `width2col`.
+- Naming (Fengyi's edit): X / Y = lateral, Z = depth. Only labels changed; Y shows stage Z.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_2col.m`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_2col.md`.
+- Checks (R2026b, offline mode `openAppOffline`): checkcode 0 messages; screenshot: everything
+  fits 960 x 960 (column 1: 900 px with Paint collapsed, column 2: 888 px); Z step drop-down
+  "1mm" -> `Inout_stepDropDown` = 1mm; `Inout_stepDropDown` set to 50um -> Z step follows;
+  Fine focus step -> `ObjStepsizeDropDown` follows. The new layout is also on the design canvas
+  (artboard "v3.1: 2 columns") for more dragging.
+- **Not tested on the microscope.** To check there: keys 1-6 -> Z step drop-down shows the
+  step, J/K move by it; Z step drop-down -> J/K step; Fine focus step -> detection lens arrows
+  move by it; Reset / Start imaging; column bar drag; all themes (Reset / Start background).
+
+---
+
+## 2026-12-02: open the app without hardware (offline mode)
+
+Request (Fengyi): open the UI in local MATLAB without the hardware connected.
+
+- New `MMcodeOrcaV2/offline/FakeDevice.m` (stand-in for MMC, lens motors, OBIS lasers, AFG,
+  filter wheel, DAQ: accepts every call, sends nothing; stage/motor/exposure remember values,
+  camera images are noise) and `MMcodeOrcaV2/offline/openAppOffline.m` (puts a fake
+  `controlParameters` / `allLasers` into the base workspace instead of `init_hardware.m`, opens
+  `LightSheetControl`, window name gets "[OFFLINE - no hardware]"; refuses to run if the base
+  workspace holds real hardware). Usage: `cd MMcodeOrcaV2\offline; openAppOffline` (or
+  `openAppOffline(true)` to print every command). **`.mlapp` and `init_hardware.m` not changed.**
+- Backup: `_archive/docs/PROGRESS_LOG_before_offline.md` (new files, nothing else to back up).
+- Checks (R2026b, new PC, no hardware): checkcode 0 messages for both files; app opens, startupFcn
+  runs to the end (filter wheel / AFG / lens reads go to the fakes), screenshot = layout v3.
+  Leftover after `delete(app)`: the `LightSheetLogTimer` (as with the real app).
+- Not for imaging, only to look at / try the UI. Not tested on the microscope (not needed).
+
+---
+
 ## 2026-12-02: J/K keys do not move the depth while Paint is on
 
 Request (Fengyi): with Paint on the depth buttons are greyed (layout v3); "快捷键也一起禁用".
