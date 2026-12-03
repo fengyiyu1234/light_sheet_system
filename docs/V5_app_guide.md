@@ -131,6 +131,9 @@ Shift/Ctrl/Alt or with the focus in a field / drop-down / the tile table):
    step is 0.65 µm/px x 2048 px x 85 % (15 % overlap), and the status lamp turns green.
 2. For each tile, use **move to tile** (or `a`/`d`). Set **start** (`k`) and **end** (`l`)
    depth (stage Y; the start must be the smaller value), then press **save checkpoints** (`space`).
+   Since 2026-12-03 move to tile (also N, the tile table / grid click) moves only X and Z: the
+   depth (stage Y) stays where it is, so the search on the next tile starts at the depth where
+   the previous tile ended (before: back to the depth of create scan pattern).
    For an **empty tile**, press **skip tile (fill blank)** instead (`skiptilesButton`, calls
    `skipCurrentTile`; added 2026-11-04). No start/end is needed. During imaging
    the tile is not imaged: `fillSkippedTile` writes an all-zero image for every layer of the

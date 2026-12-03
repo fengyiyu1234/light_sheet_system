@@ -6,6 +6,35 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-03: move to tile keeps the depth (stage Y)
+
+Request (Fengyi): when saving start/end tile by tile, moving to the next tile put the depth
+back to the middle of the tissue (the depth of create scan pattern), so one had to go to one
+side and then to the other. The depth should stay unchanged when moving to the next tile.
+
+- `LightSheetControl.mlapp`, `movetotileSpinnerValueChanged` only: `dy = 0` (X / Z still move
+  to the tile). Applies to every path that calls it: spinner / ◀ ▶, N (save + next tile),
+  tile table / grid click. `xyzScanArray(2,:)` and `tile_ypos` are unchanged; imaging uses the
+  start / end saved per tile, so it is not affected. 640 nm Analog code not touched.
+- `appModel.mat` and `document.xml` edited with the same text; every callback and the editable
+  section checked verbatim in `document.xml`; zip entry order kept.
+- Backup: `_archive/MMcodeOrcaV2/LightSheetControl_before_keepdepth.mlapp`.
+- Checks (R2026b): checkcode 308 messages in place, same as before (309 when checked under
+  another file name, both old and new: + "class name does not match the file name").
+- **Not tested on the microscope.**
+
+---
+
+## 2026-12-03: layout v3.5 approved
+
+Fengyi: the current layout (artboard "v3.5" = `selfmade/applyLayout.m` as of commit 21d29db plus
+the entries below) is the official UI. `applyLayout(app)` runs at app start, so it is used as
+soon as LightSheetControl is restarted on this PC. Still to check on the microscope: the
+points listed in the v3.5 entries below (Live channel power -/+, Analog HDR view, tile grid
+with more than 3 rows, Lock lamp, X / Y / Z position values).
+
+---
+
 ## 2026-12-03: Fine focus vertical layout from the canvas
 
 Request (Fengyi): Fine focus rearranged vertically on the artboard "v3.5"; keep it as edited.
