@@ -6,6 +6,65 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-03: hardware-call review before the microscope test; compare with the old code's M26b initializer
+
+Request (Fengyi): before testing on the microscope, go through the code and make sure the UI calls
+the hardware correctly; compare the core code with
+`D:\LightSheet\lightsheetsourcecode_twopath_multipower\MMcodeOrcaV2\LightSheet_10x_11242026_RunAll3_M26b.m`
+(the other group's R2026b initializer on this PC, 2026-11-24).
+
+- Review (reading the code; nothing sent to the hardware): every hardware call of the app
+  (start-up, wavelength / power / shutter / galvo, Live View, lens ◀ ▶, filter wheel, AFG scan,
+  stage moves, autofocus, the four imaging blocks incl. 640 nm Analog, Paint, Stop Analog / Test
+  matrix) goes through a method the wrappers have (`LegacySerial` fprintf/fscanf/BytesAvailable/
+  flushinput, `LegacyVisa` fprintf/fwrite/query, `LegacyDaq` outputSingleScan); no direct
+  writeline/readline/write calls on them. Lens tables / offset columns match our `states_record.xlsx`.
+- Compared with the M26b initializer (and its app `..._V5_M26b.mlapp` and `HelperFunctions/`):
+  same ports (COM4/5/6/11 lasers, COM7 ASI, COM8 det. lens, COM9 ext. lens, COM10 filter wheel),
+  baud rates / terminators, init commands (`1OR`, `1VA0.2`, `pos=1`, `SOUR:AM:STAT ON`, `1PA4.56`),
+  VISA resources, DAQ channel order (Ao1 shutter, Ao2, Ao3, Ao0), laser parameter structs, cfg
+  (`configuration_11172026.cfg` identical), MM 2.0 loading, and the helper functions
+  (only `writeline`/`readline` instead of our wrappers). Differences: it opens plain
+  serialport (Timeout 3 s) / visadev / daq objects and its app calls `writeline` etc. directly;
+  its app checks `controlParameters.initializerRelease`; its `states_record.xlsx` has a 2-row motor
+  table and renamed offset columns (`DetectionLens`/`ExcitationLens`); ours keeps 3 rows and the old
+  names, consistently in app and xlsx (values identical). It has no `releaseHardware` (cannot be run
+  twice) and no `useDaqInterface` fallback. The two initializers / apps must not be mixed.
+- Found and fixed:
+  1. **Entropy autofocus could not run on the new PC**: `dynamic_focus` called `wentropy` (Wavelet
+     Toolbox, not installed here), and "Entropy (Original)" is the default AF method, so an imaging
+     run would stop with an error at the first autofocus (lasers off by the `catch`). New
+     `selfmade/shannonEntropy.m` = the legacy `wentropy(x,'shannon')` formula
+     (`-sum(s.^2 .* log(eps + s.^2))` over nonzero s); one line in `dynamic_focus` calls it.
+  2. `startupFcn`: stops with a clear message (`LightSheet:wrongInit`) when `controlParameters` was
+     not made by our `init_hardware.m` (e.g. by the M26b script: plain serialport objects, untested
+     with this app). `FakeDevice` (offline mode) is accepted.
+  3. `selfmade/releaseHardware.m` also closes plain serialport / visadev / daq objects
+     (`internal.Serialport`, `visalib.Resource`, `daq.interfaces.DataAcquisition`), so
+     `init_hardware.m` can be run after the M26b script in the same MATLAB (same variable names, same ports).
+  640 nm Analog code not touched.
+- Checked and left as is: filter wheel item "reject 488/561/640" (its `ItemsData` is `multi_notch`,
+  so pos=6 is sent); path-2 code (`sExtLens2`, `state_afg.Offset_mv_`) is unreachable (only
+  `path1`); `readLensPos` `isa(s,'serialport')` is never true for a plain serialport (class
+  `internal.Serialport`), harmless since the app uses `LegacySerial`; camera property
+  `TriggerPolarity` (Analog / Test matrix) could not be checked without the camera (M26b app uses it too).
+- Backup: `_archive/MMcodeOrcaV2/LightSheetControl_before_hwreview.mlapp`,
+  `_archive/MMcodeOrcaV2/selfmade/releaseHardware_before_hwreview.m`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_hwreview.md`, `_archive/README_before_hwreview.md`
+  (README: file list).
+- Checks (R2026b on the new PC, no hardware): `appModel.mat` and `document.xml` edited with the same
+  text, 61/61 blocks verbatim in `document.xml`, diff of `document.xml` = only the planned lines
+  (1 changed, 9 added), zip entry order kept; checkcode 308 in place (same as before);
+  `shannonEntropy.m`, `releaseHardware.m` 0 messages. `shannonEntropy` = formula; `wentropy` does not
+  exist here (confirmed). Offline app (`openAppOffline`): starts; filter wheel items send pos=1..6;
+  a non-wrapper `sDetLens` gives the `LightSheet:wrongInit` message; `releaseHardware` leaves other
+  objects alone. Not run: `dynamic_focus` end to end (the fake camera gives no sequence frames).
+- **Not tested on the microscope.** To check there: start-up with `init_hardware.m` (port table 8 x
+  Match), Live View, lens ◀ ▶, filter wheel, AFG scan, a short multi-tile run with the default
+  Entropy autofocus (and AF step >= z step / 2, see bug 15), then a short 640 nm Analog run.
+
+---
+
 ## 2026-12-03: move to tile keeps the depth (stage Y)
 
 Request (Fengyi): when saving start/end tile by tile, moving to the next tile put the depth

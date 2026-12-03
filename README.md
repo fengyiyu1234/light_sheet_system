@@ -61,7 +61,8 @@ MMcodeOrcaV2/
     LegacySerial.m                    serialport() with the old serial calls (fprintf/fscanf/BytesAvailable)
     LegacyVisa.m                      visadev() with the old visa calls (fprintf/fwrite/query)
     LegacyDaq.m                       daq("mcc") with the old outputSingleScan
-    releaseHardware.m                 close the devices of an earlier init_hardware run
+    releaseHardware.m                 close the devices of an earlier init_hardware run (or of the old code's M26b script)
+    shannonEntropy.m                  legacy wentropy(x,'shannon') for the Entropy autofocus (no Wavelet Toolbox needed)
     initializeMicroManager.m          load the Micro-Manager 2.0 core + config -> mmc
     reportHardwarePorts.m             check which COM port each laser / motor / filter wheel is on (warns only)
 AfgCode/          Tektronix AFG3022 (afg) + Siglent SDG1022X (afg2): connect, DC, ramp
