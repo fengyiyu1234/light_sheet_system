@@ -74,7 +74,6 @@
       b.className = "t " + t.state + (t.n === d.cur ? " cur" : "");
       b.style.gridRow = String(t.r);
       b.style.gridColumn = String(t.c);
-      b.title = "Tile " + t.n + "  start " + t.s + "  end " + t.e + "  " + t.f;
       var n = document.createElement("div"); n.className = "n"; n.textContent = t.n; b.appendChild(n);
       if (t.state === "skip") {
         var k = document.createElement("div"); k.className = "v"; k.textContent = "skip"; b.appendChild(k);
