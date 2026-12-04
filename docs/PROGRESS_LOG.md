@@ -6,6 +6,25 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-04: no range for Min Z
+
+Request (Fengyi): remove the allowed range of Min Z, since the absolute coordinates are not
+accurate; then: make the same change in the R2019 and R2026 versions.
+
+- `MMcodeOrcaV2/selfmade/applyLayout.m`: after `MinZEditField` is put in the Tile Z & focus grid,
+  `app.MinZEditField.Limits = [-Inf Inf]` (before: `[-9000 0]` from Design View; that line in the
+  `.mlapp` is not changed, the `.mlapp` is not edited). Min Z is still used as before: J / Close to
+  camera (`Button_5Pushed`) and the depth move of the tile code stop at Min Z; "Set" (pin) puts
+  the current depth there without clamping now.
+- Same change on branch `matlab-r2019a` (`D:\LightSheet\light_sheet_fengyi_r2019a`), same day.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_minzlimits.m`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_minzlimits.md`.
+- Checks: checkcode `applyLayout.m` 0 messages (R2026b main and branch, R2019a branch); in R2026b and
+  R2019a a numeric edit field with limits [-9000 0] set to [-Inf Inf] accepts -12000 and 500.
+- **Not tested on the microscope.**
+
+---
+
 ## 2026-12-04: fix: saved theme / collapsed modules / width not restored at start-up
 
 Request (Fengyi): fix on main too (found on branch `matlab-r2019a`, commit `ddb4b32`).

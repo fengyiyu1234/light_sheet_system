@@ -467,6 +467,9 @@ mz = uigridlayout(info, [1 2], 'ColumnWidth', {'1x', 32}, 'Padding', [0 0 0 0], 
 mz.Layout.Row = 7; mz.Layout.Column = 2;
 S.grids(end+1) = mz;
 put(app.MinZEditField, mz, 1, 1);
+% (2026-12-04) no range for Min Z: the absolute stage coordinates are not reliable, so the
+% Design View limits [-9000 0] could block a valid value
+app.MinZEditField.Limits = [-Inf Inf];
 b = uibutton(mz, 'ButtonPushedFcn', @(~, ~) minZHere(app));
 S = ico(S, b, 'pin', 'Set Min Z = the current depth');
 hide(bin, app.Inout_stepDropDownLabel, app.Inout_stepDropDown, app.StagepositionLabel, ...
