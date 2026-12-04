@@ -1,26 +1,21 @@
 classdef LegacySerial < handle
-% LEGACYSERIAL  serialport() connection that keeps the old serial() calls.
-%   s = LegacySerial('COM7', 921600, 'CR/LF') opens the port. The rest of the
-%   code keeps using the old calls on s:
-%       fprintf(s, cmd)        send cmd + terminator          (writeline)
-%       txt = fscanf(s)        read one line, terminator cut  (readline)
-%       s.BytesAvailable       bytes waiting                  (NumBytesAvailable)
-%       flushinput(s)          discard waiting input          (flush 'input')
-%       fclose(s) / delete(s)  close the port
+% LEGACYSERIAL  serial() port with the class name the app expects (R2019a branch).
+%   s = LegacySerial('COM7', 921600, 'CR/LF') opens the port exactly as the
+%   code did before 2026-12 (InitObis / InitFW / InitTheMotor):
+%       p = serial(port); set(p,'BaudRate',baud); set(p,'Terminator',term); fopen(p);
+%   Every call is passed to that serial object unchanged:
+%       fprintf(s, cmd), txt = fscanf(s), s.BytesAvailable, flushinput(s),
+%       fclose(s) / delete(s)
+%   so the bytes sent and the replies read are the same as with the old code.
 %
-%   Why (2026-12): serial() errors from MATLAB R2026b on ("serial has been
-%   removed"). serialport() is the replacement but has other function names,
-%   and the app (incl. the 640 nm Analog mode) uses the old names in many
-%   places. This class lets all that code run unchanged.
+%   Branch matlab-r2019a (2026-12-04): MATLAB R2019a has no serialport(); the
+%   main branch (R2026b) has a serialport() version of this class with the same
+%   methods. The app checks for this class name at start-up (LightSheet:wrongInit).
 %
-%   Differences from serial(): fscanf returns the line without the terminator
-%   ('' on timeout, with a warning, like before); the timeout is 10 s as before.
-%
-%   For tests, s = LegacySerial(dev) wraps any object that has the serialport
-%   methods (writeline, readline, flush, NumBytesAvailable).
+%   For tests, s = LegacySerial(dev) wraps any object with these methods.
 
     properties (SetAccess = private)
-        Port        % the serialport object
+        Port        % the serial object
         Name = ''   % port name, for messages
     end
     properties (Dependent)
@@ -35,71 +30,50 @@ classdef LegacySerial < handle
                 return;
             end
             obj.Name = char(port);
+            p = serial(obj.Name);
+            set(p, 'BaudRate', baudRate);
+            set(p, 'Terminator', terminator);
             try
-                obj.Port = serialport(obj.Name, baudRate);
+                fopen(p);
             catch err
+                delete(p);
                 error('LegacySerial:open', ['Cannot open %s (%s).\nIf init_hardware ran before in ' ...
                     'this MATLAB, close the app and run it again (it closes the old ports first), ' ...
                     'or restart MATLAB.'], obj.Name, err.message);
             end
-            configureTerminator(obj.Port, terminator);
+            obj.Port = p;
         end
 
         function n = get.BytesAvailable(obj)
-            n = obj.Port.NumBytesAvailable;
+            n = obj.Port.BytesAvailable;
         end
 
-        function fprintf(obj, fmt, varargin)
-            % fprintf(s, cmd): cmd is sent as it is, then the terminator.
-            % fprintf(s, fmt, args...): formatted; a trailing \n is the terminator.
-            if isempty(varargin)
-                writeline(obj.Port, char(fmt));
-                return;
-            end
-            txt = sprintf(fmt, varargin{:});
-            if ~isempty(txt) && txt(end) == newline
-                writeline(obj.Port, txt(1:end-1));
-            else
-                write(obj.Port, uint8(txt), 'uint8');
-            end
+        function fprintf(obj, varargin)
+            fprintf(obj.Port, varargin{:});
         end
 
-        function txt = fscanf(obj, varargin)
-            % Reads one line. Format arguments of the old fscanf are not supported.
-            if ~isempty(varargin)
-                error('LegacySerial:fscanf', 'fscanf(s) only: format arguments are not supported.');
-            end
-            line = readline(obj.Port);
-            if isempty(line)
-                txt = '';
-            else
-                txt = char(line);
-            end
+        function varargout = fscanf(obj, varargin)
+            [varargout{1:max(nargout, 1)}] = fscanf(obj.Port, varargin{:});
         end
 
         function flushinput(obj)
-            flush(obj.Port, 'input');
+            flushinput(obj.Port);
         end
 
         function flushoutput(obj)
-            flush(obj.Port, 'output');
-        end
-
-        function flush(obj, which)
-            if nargin < 2
-                flush(obj.Port);
-            else
-                flush(obj.Port, which);
-            end
+            flushoutput(obj.Port);
         end
 
         function fopen(~)
-            % The port is already open (serialport opens on creation).
+            % The port is already open (opened on creation).
         end
 
         function fclose(obj)
-            % Deleting the serialport object closes the port.
-            if ~isempty(obj.Port) && isvalid(obj.Port)
+            % close and delete the serial object (as fclose + delete in the old code)
+            if isa(obj.Port, 'serial') && isvalid(obj.Port)
+                if strcmp(get(obj.Port, 'Status'), 'open')
+                    fclose(obj.Port);
+                end
                 delete(obj.Port);
             end
             obj.Port = [];

@@ -9,8 +9,9 @@ function reportHardwarePorts(laserPorts, enabledLasers, devicePorts, cfgPath)
 % Stage adapters are found by USB ID / FTDI serial number in the registry,
 % OBIS lasers by their *IDN? reply.
 % Taken from LightSheet_10x_11172026_RunAll3.m (new microscope PC, 2026-11-23).
-% (2026-12-01) Ported to serialport / serialportlist for R2026b (`serial` errors
-% there); same baud rate, terminator, timeout and *IDN? query as before.
+% Uses the old `serial` object (R2019a); `serial` was removed in R2026b.
+% (Branch matlab-r2019a, 2026-12-04: this is the 2026-11-23 version; the main
+% branch has the serialport version for R2026b.)
     hardware = {'488 nm laser'; '561 nm laser'; '640 nm laser'; '730 nm laser'; ...
         'ASI Tiger interface'; 'Detection lens'; 'Excitation lens'; 'Filter wheel'};
     assigned = [laserPorts(:); devicePorts(:)];
@@ -80,7 +81,7 @@ end
 
 function [detected, inventory] = verifySerialDevicePorts()
 % Find the ASI / lens / filter-wheel adapters by USB ID or FTDI serial number.
-    ports = cellstr(serialportlist("all"));
+    ports = cellstr(seriallist);
     ports = ports(:);
     hardware = repmat({'Unidentified serial device'}, size(ports));
     devicePaths = repmat({''}, size(ports));
@@ -137,18 +138,18 @@ function [detected, reasons] = verifyObisPorts(expectedPorts, portInventory)
     };
     detectedPorts = cell(0, 1);
     detectedIdentities = cell(0, 1);
-    ports = cellstr(serialportlist("all"));   % a port in use reports its open error
-    ports = ports(:);
+    ports = cellstr(seriallist);
     nonLaserPorts = portInventory.Port(portInventory.KnownNonLaser);
     ports = ports(~ismember(upper(string(ports)), upper(string(nonLaserPorts))));
     probeResults = repmat({'No response'}, size(ports));
 
     for portIndex = 1:numel(ports)
-        probe = [];
+        probe = serial(ports{portIndex}, 'BaudRate', 115200, ...
+            'Terminator', 'CR/LF', 'Timeout', 3);
+        closeProbe = onCleanup(@() closeObisProbe(probe));
         try
-            probe = serialport(ports{portIndex}, 115200, 'Timeout', 3);   % opens the port
-            configureTerminator(probe, 'CR/LF');
-            identity = readObisReply(probe, ports{portIndex}, '*IDN?');
+            fopen(probe);
+            identity = readObisReply(probe, '*IDN?');
             probeResults{portIndex} = identity;
             if contains(lower(identity), 'coherent')
                 detectedPorts{end + 1, 1} = ports{portIndex}; %#ok<AGROW>
@@ -157,7 +158,7 @@ function [detected, reasons] = verifyObisPorts(expectedPorts, portInventory)
         catch probeError
             probeResults{portIndex} = probeError.message;
         end
-        delete(probe);   % closes the port ([] if it did not open)
+        clear closeProbe
     end
 
     detected = repmat({'Not found'}, 4, 1);
@@ -181,20 +182,20 @@ function [detected, reasons] = verifyObisPorts(expectedPorts, portInventory)
     end
 end
 
-function reply = readObisReply(probe, portName, command)
+function reply = readObisReply(probe, command)
 % Send a command and return the first reply line that contains "coherent".
-    flush(probe, 'input');
-    writeline(probe, command);
+    flushinput(probe);
+    fprintf(probe, command);
     pending = '';
     received = '';
     replyTimer = tic;
     while toc(replyTimer) < probe.Timeout
-        availableBytes = probe.NumBytesAvailable;
+        availableBytes = probe.BytesAvailable;
         if availableBytes == 0
             pause(0.01);
             continue
         end
-        incoming = char(read(probe, availableBytes, 'uint8'));
+        incoming = char(fread(probe, availableBytes, 'uint8').');
         received = [received incoming]; %#ok<AGROW>
         pending = [pending incoming]; %#ok<AGROW>
         lineEnd = regexp(pending, '\r\n|\r|\n', 'once');
@@ -210,5 +211,12 @@ function reply = readObisReply(probe, portName, command)
     end
     error('LightSheet:ObisQueryTimeout', ...
         'No valid reply to %s on %s. Received: %s', ...
-        command, portName, strtrim(received));
+        command, probe.Port, strtrim(received));
+end
+
+function closeObisProbe(probe)
+    if strcmp(probe.Status, 'open')
+        fclose(probe);
+    end
+    delete(probe);
 end

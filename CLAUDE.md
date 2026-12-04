@@ -55,6 +55,24 @@ project memory; Claude Code's own memory is per machine and per path and is usua
    the 640 nm channel is imaged at two light intensities, for samples with poor antibody
    penetration). Fengyi says it is very important. If another change must touch that code, ask first.
 
+## THIS IS BRANCH `matlab-r2019a` (MATLAB R2019a version, since 2026-12-04)
+Fengyi still needs a version for MATLAB 2019, with the R2026b version kept: this branch is
+that version, checked out on the new PC as a separate folder (git worktree)
+`D:\LightSheet\light_sheet_fengyi_r2019a`; `D:\LightSheet\light_sheet_fengyi` stays on `main`
+(R2026b). Never overwrite main with this branch (Fengyi: "重写的时候要新建分支，不要直接覆盖").
+- Test with R2019a: `C:\Program Files\MATLAB\R2019a\bin\matlab.exe -batch ...` (has `-batch`).
+- What differs from main: see the 2026-12-04 entry of `docs/PROGRESS_LOG.md` (serial()/visa()/
+  Session inside the `Legacy*` classes, `applyLayout.m` without R2019b+ UI features,
+  `iconMasks.m`, `reportHardwarePorts.m` with `serial`). The `.mlapp` is the same as on main.
+- Not in R2019a (do not use here): `serialport`, `visadev`, `daq()`, `uihtml`, `uistyle`,
+  `'fit'` grid sizes, grid `BackgroundColor`, SVG / RGB-array icons, `WordWrap`, uitable `'1x'`,
+  uipanel `ButtonDownFcn` / `BorderColor`, uifigure `Theme`, `focus`, `exportapp`,
+  `arguments`, `tiledlayout`. Check every new UI call in R2019a (a probe script) before using it.
+- Changes made on main later must be brought here by hand (or merge) and checked in R2019a.
+- Backups for this branch go to `D:\LightSheet\light_sheet_fengyi\_archive\` (the worktree has none).
+- The section below describes main (R2026b); on this branch the serial / VISA / DAQ lines of it
+  do not apply.
+
 ## MATLAB version (R2026b; R2019 dropped 2026-12-01)
 The microscope PC was updated to **MATLAB R2026b** (Fengyi, 2026-12-01: R2019 support is dropped),
 the same release as the workstation, so tests there match the microscope.

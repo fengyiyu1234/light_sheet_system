@@ -6,6 +6,66 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-04: branch `matlab-r2019a` (MATLAB R2019a version; main stays R2026b)
+
+Request (Fengyi): a version that runs in MATLAB 2019 is still needed, but the R2026b version must
+stay. New branch, downgrade there; UI layout as in the 2026 version (visual style may be simpler);
+physical controls (hardware commands) must not change. "重写的时候要新建分支，不要直接覆盖".
+
+- Branch `matlab-r2019a` from main `dc1c7b0`, checked out as a **separate folder (git worktree)**
+  `D:\LightSheet\light_sheet_fengyi_r2019a`. `D:\LightSheet\light_sheet_fengyi` stays on `main`
+  (R2026b) and was not changed. Target R2019a (installed on the new PC; also covers R2019b).
+- **`.mlapp` not changed** (opens and runs in R2019a as it is; 640 nm Analog code not touched).
+- Hardware (same ports, baud rates, terminators, commands): `LegacySerial` / `LegacyVisa` /
+  `LegacyDaq` keep their names and methods (the app checks `LegacySerial` at start-up) but open
+  `serial()` / `visa('ni', ..., buffer sizes)` / `daq.createSession` exactly as the code before
+  2026-12-01 did and pass every call (`fprintf`, `fscanf`, `BytesAvailable`, `flushinput`,
+  `fwrite`, `query`, `outputSingleScan`) to that object unchanged, so the bytes on the wire are the
+  same as with the old code that ran on the microscope. `init_hardware.m`: `useDaqInterface = false`
+  (plain Session, as before), header, and the folders of another copy of this repo (e.g. the main
+  folder) are removed from the path for the session. `reportHardwarePorts.m` = its 2026-11-23
+  `serial`/`seriallist` version (was checked in R2019a then).
+- `selfmade/applyLayout.m` (layout v3.5, same components, callbacks and positions); only what
+  R2019a cannot do was replaced (marked "R2019a" in the file):
+  - `'fit'` grid sizes -> fixed px; uitable `'1x'` columns -> px from the column width (`tableWidths`).
+  - grid layouts have no BackgroundColor -> they show the panel / window colour behind them.
+  - SVG icons -> PNG icons with transparency in the theme colour. New `selfmade/iconMasks.m`: the
+    same SVG icons (iconSvg) drawn once by a browser (Edge, headless) at 16/18/20/22 px, stored as
+    text (1 hex digit / pixel). The camera icon is written as PNG too.
+  - tile grid: `uihtml` (`tileGrid.html`, unused here) -> one button per tile in a scrollable grid
+    (`drawTileGrid`): same placement (rows = stage X, columns = stage Z to the left), texts
+    (number, S, E, focus / skip), colours (saved green tint, skip muted, current accent + bold),
+    tooltip; click = `selectTileFromTable` ("Move the stage to tile N?") as before. Difference:
+    the grid does not scroll to the current tile by itself.
+  - column drag bar: uipanel has no ButtonDownFcn -> `WindowButtonDownFcn` of the window
+    (`figButtonDown`, starts the drag only on the bar).
+  - no uifigure Theme -> labels, check boxes, fields, drop-downs, tables with default colours get
+    the theme colours (`plainColors`); table headers and scrollbars stay light on dark themes.
+  - no WordWrap -> the tile focus line is wrapped by `syncUi` (`wrapLine`).
+  - module title row: summary column 0 px while open, `{'1.3x','1x'}` when collapsed.
+- Backup: `D:\LightSheet\light_sheet_fengyi\_archive\` (the main folder; the worktree has no
+  `_archive`): `MMcodeOrcaV2/selfmade/{LegacySerial,LegacyVisa,LegacyDaq,reportHardwarePorts,applyLayout}_before_r2019a.m`,
+  `MMcodeOrcaV2/init_hardware_before_r2019a.m`, `docs/{PROGRESS_LOG,V5_app_guide}_before_r2019a.md`,
+  `{CLAUDE,README}_before_r2019a.md`. Main branch = the R2026b originals.
+- Checks (R2019a Update 9 on the new PC, no hardware): checkcode `applyLayout`, `iconMasks`,
+  `Legacy*`, `releaseHardware`, `readLensPos`, offline files 0; `reportHardwarePorts` 1 (serial in a
+  loop, as on 11-23); `init_hardware` 2 (unreachable daq() branch, old `%#ok`). Offline app
+  (`openAppOffline`) opens without error; test script 37/38 (the 1 "fail" was a wrong expectation
+  in the test): icons are PNG; all 17 themes switch; 4 x 5 tile pattern -> 20 buttons, texts,
+  current tile bold, skip tile; focus line wrapped; channel 561 -> laser drop-down `561nm`, filter
+  676 -> `676/37nm`; collapse / open every module; drag on the bar 466 -> 506 px (table columns
+  follow), a click elsewhere does not drag. `LegacySerial('COM99')` fails with the hint;
+  `serial` / `visa` objects created with the same settings; DAQ vendors `ni, mcc`.
+  Screenshot: only a partial one (the screen was then locked), Acquisition / Live channel looked
+  right; the full window was **not** checked visually yet.
+- **Not tested on the microscope.** To check (R2019a, in `D:\LightSheet\light_sheet_fengyi_r2019a\MMcodeOrcaV2`):
+  `init_hardware` (port table 8 x Match), app start, then the same list as the 2026-12-03 hardware
+  review (Live View, lens, filter wheel, AFG scan, short multi-tile run, short 640 nm Analog run).
+- Future changes on main (R2026b) are not in this branch automatically: merge or copy them, and
+  check every new UI call in R2019a.
+
+---
+
 ## 2026-12-03: channel / filter buttons two per row; larger AFG button
 
 Request (Fengyi, after looking at the entry below): AFG scan button larger with "AFG" on it;

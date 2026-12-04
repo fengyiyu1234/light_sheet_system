@@ -13,9 +13,12 @@
 %   3. Then start LightSheetControl.mlapp (formerly
 %      app_for_lightsheet_V2_main_autofocus_autopower_V5.mlapp);
 %      the app reads both variables with evalin('base', ...).
-%   Needs MATLAB R2026b (R2019 dropped 2026-12-01) with Data Acquisition (+ MCC
-%   support package) and Instrument Control, `jenv` set to a Java 8 JRE, and
+%   BRANCH matlab-r2019a (2026-12-04): this copy runs in MATLAB R2019a with Data
+%   Acquisition (+ MCC support package) and Instrument Control. serial() / visa() /
+%   DAQ Session as before 2026-12-01 (LegacySerial / LegacyVisa of this branch pass
+%   every call to serial() / visa()). R2019a has its own Java 8 (no jenv needed).
 %   Micro-Manager 2.0 in C:\Program Files\Micro-Manager-2.0 (new microscope PC).
+%   The R2026b version is the main branch.
 %   About 950 lines of commented-out legacy code (old calibration and scan
 %   routines) were removed from the end of this file. The full original is
 %   _archive/MMcodeOrcaV2/LightSheet_10x_02032026_RunAll2_ORIGINAL_full.m
@@ -50,7 +53,25 @@ end
 if startsWith(pwd, oldCodeDirs, 'IgnoreCase', true) && ~startsWith(pwd, repoDir, 'IgnoreCase', true)
     error('The current folder is inside the old code (%s). cd to %s and run again.', pwd, appDir);
 end
-clear p oldEntries
+% (branch matlab-r2019a, 2026-12-04) The R2026b copy of this repo (main branch, e.g.
+% D:\LightSheet\light_sheet_fengyi) has functions with the same names (LegacySerial ...)
+% that do not run in R2019a: remove its folders too (this session only).
+p = strsplit(path, pathsep);
+sub = {'AfgCode', 'FilterWheel', 'OBISgeneral', 'CalibrationFunctions', 'selfmade', 'MMcodeOrcaV2', 'offline'};
+[~, last] = cellfun(@fileparts, p, 'UniformOutput', false);
+otherCopy = p(ismember(last, sub) & ~startsWith(p, [repoDir filesep], 'IgnoreCase', true) & ...
+              cellfun(@(d) exist(fullfile(d, 'LegacySerial.m'), 'file') > 0 || ...
+                           exist(fullfile(d, 'init_hardware.m'), 'file') > 0 || ...
+                           exist(fullfile(d, 'InitObis.m'), 'file') > 0 || ...
+                           exist(fullfile(d, 'InitFW.m'), 'file') > 0 || ...
+                           exist(fullfile(d, 'EstablishComAfg.m'), 'file') > 0 || ...
+                           exist(fullfile(d, 'InitTheMotor.m'), 'file') > 0 || ...
+                           exist(fullfile(d, 'openAppOffline.m'), 'file') > 0, p));
+if ~isempty(otherCopy)
+    rmpath(otherCopy{:});
+    fprintf('Removed %d folder(s) of another copy of this code from the path (this session only).\n', numel(otherCopy));
+end
+clear p oldEntries sub last otherCopy
 
 addpath(fullfile(repoDir,'AfgCode'), ...
         fullfile(repoDir,'FilterWheel'), ...
@@ -146,7 +167,7 @@ disp(['AFG2 Buffer Size: ' num2str(afg2.OutputBufferSize)]);
 % (2026-12) useDaqInterface = true: new daq() interface through LegacyDaq
 % (selfmade/), which keeps outputSingleScan. false: the old Session interface
 % (still works in R2026 with a warning, will be removed by MathWorks).
-useDaqInterface = true;
+useDaqInterface = false;   % (branch matlab-r2019a: R2019a has no daq(); the Session as before 2026-12-01)
 if useDaqInterface
     s1 = LegacyDaq('mcc', 'Board0', {'Ao1', 'Ao2', 'Ao3', 'Ao0'});
     shutter1 = s1.Channels(1);

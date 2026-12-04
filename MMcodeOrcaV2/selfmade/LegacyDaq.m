@@ -1,20 +1,19 @@
 classdef LegacyDaq < handle
-% LEGACYDAQ  daq() analog output that keeps the old Session call outputSingleScan.
-%   s1 = LegacyDaq('mcc', 'Board0', {'Ao1','Ao2','Ao3','Ao0'}) adds the voltage
-%   output channels in this order. Then, as with the old session,
-%       outputSingleScan(s1, [v1 v2 v3 v4])   one value per channel, at once (write)
+% LEGACYDAQ  DAQ Session analog output with the class name of the main branch (R2019a branch).
+%   s1 = LegacyDaq('mcc', 'Board0', {'Ao1','Ao2','Ao3','Ao0'}) makes the old
+%   Session (daq.createSession + addAnalogOutputChannel, in this order), as the
+%   code did before 2026-12. Then
+%       outputSingleScan(s1, [v1 v2 v3 v4])   is passed to the session unchanged.
 %   s1.Channels are the channel objects (stored in controlParameters).
 %
-%   Why (2026-12): daq.createSession (Session interface) warns from R2026a on
-%   ("will be removed in a future release"). daq() is the replacement; the app
-%   calls outputSingleScan in about 25 places (incl. the 640 nm Analog mode),
-%   which now run unchanged. init_hardware.m can still use the old session
-%   (useDaqInterface = false) if this does not work on the microscope.
+%   Branch matlab-r2019a (2026-12-04): R2019a has no daq() interface (R2020a+).
+%   init_hardware.m on this branch uses the plain Session (useDaqInterface = false),
+%   which is the same; this class is only kept so that useDaqInterface = true works too.
 %
-%   For tests, s1 = LegacyDaq(dev) wraps any object with a write method.
+%   For tests, s1 = LegacyDaq(dev) wraps any object with an outputSingleScan method.
 
     properties (SetAccess = private)
-        Device      % the daq object
+        Device      % the session object
         Channels    % the output channels, in the order given
     end
 
@@ -24,9 +23,9 @@ classdef LegacyDaq < handle
                 obj.Device = vendor;   % test stand-in
                 return;
             end
-            obj.Device = daq(vendor);
+            obj.Device = daq.createSession(char(vendor));
             for k = 1:numel(channelIds)
-                ch = addoutput(obj.Device, board, channelIds{k}, 'Voltage');
+                ch = addAnalogOutputChannel(obj.Device, board, channelIds{k}, 'Voltage');
                 if k == 1
                     obj.Channels = ch;
                 else
@@ -36,12 +35,12 @@ classdef LegacyDaq < handle
         end
 
         function outputSingleScan(obj, data)
-            % One row, one value per channel; written at once (no clocked output).
-            write(obj.Device, double(data(:).'));
+            outputSingleScan(obj.Device, data);
         end
 
         function delete(obj)
-            if ~isempty(obj.Device) && isvalid(obj.Device)
+            if ~isempty(obj.Device) && isobject(obj.Device) && isvalid(obj.Device)
+                release(obj.Device);
                 delete(obj.Device);
             end
             obj.Device = [];

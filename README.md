@@ -10,6 +10,13 @@ The current production GUI is
 For a walkthrough of what the app does internally, see [docs/V5_app_guide.md](docs/V5_app_guide.md).
 For a record of the changes made and the open TODOs, see [docs/PROGRESS_LOG.md](docs/PROGRESS_LOG.md).
 
+> **Branch `matlab-r2019a` (2026-12-04):** this copy runs in **MATLAB R2019a**
+> (`C:\Program Files\MATLAB\R2019a`; on the new PC in `D:\LightSheet\light_sheet_fengyi_r2019a`).
+> Same app, layout and hardware commands as main; serial / VISA / DAQ through `serial()` /
+> `visa()` / DAQ Session as before 2026-12. The R2026b version is the `main` branch
+> (`D:\LightSheet\light_sheet_fengyi`). Where the text below says R2026b, use R2019a here.
+> Details: docs/PROGRESS_LOG.md, entry 2026-12-04.
+
 ## How to start the microscope
 
 1. In MATLAB R2026b (since 2026-12; R2019 is no longer supported), `cd` into `MMcodeOrcaV2`.

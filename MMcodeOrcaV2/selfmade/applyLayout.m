@@ -37,6 +37,20 @@ function applyLayout(app)
 %   To go back to the Design View layout, remove the applyLayout(app) line in startupFcn.
 %   The previous version: _archive/MMcodeOrcaV2/selfmade/applyLayout_before_v3_modern.m.
 %   Needs MATLAB R2023a or newer (uihtml events, uifigure Theme); this file stays ASCII.
+%
+%   BRANCH matlab-r2019a (2026-12-04): this copy runs in MATLAB R2019a. Same layout, same
+%   components and callbacks as v3.5 on the main branch; only what R2019a cannot do is
+%   replaced (search for "R2019a" below):
+%     - 'fit' grid sizes -> fixed pixel widths; uitable '1x' columns -> pixel widths
+%       (recomputed when column 1 is dragged, see tableWidths)
+%     - grid layouts have no BackgroundColor (they show the panel / window behind them)
+%     - SVG icons -> PNG icons in the theme colour (masks in iconMasks.m, drawn from the
+%       same SVG icons); the camera icon is written as PNG too
+%     - tile grid: uihtml (tileGrid.html) -> one button per tile in a scrollable grid
+%       (same placement, colours, texts; click = "Move the stage to tile N?")
+%     - column drag bar: uipanel has no ButtonDownFcn -> window WindowButtonDownFcn
+%     - no uifigure Theme: fields, drop-downs, tables, labels get the theme colours here
+%     - no WordWrap: the tile focus line is wrapped by syncUi
 
 fig = app.UIFigure;
 fig.Position = [1 41 960 960];          % left half of the screen, above the taskbar
@@ -65,7 +79,7 @@ root = uigridlayout(fig, [2 1], 'RowHeight', {40, '1x'}, 'ColumnWidth', {'1x'}, 
 S.root = root;
 
 %% top bar
-top = uigridlayout(root, [1 6], 'ColumnWidth', {'fit', '1x', 'fit', 170, 104, 132}, ...
+top = uigridlayout(root, [1 6], 'ColumnWidth', {150, '1x', 46, 170, 104, 132}, ...   % (R2019a: no 'fit')
     'RowHeight', {'1x'}, 'Padding', [6 4 6 4], 'ColumnSpacing', 8);
 S.top = top;
 S.titleLabel = uilabel(top, 'Text', 'LightSheetControl', 'FontSize', 15, 'FontWeight', 'bold');
@@ -110,7 +124,9 @@ end
 bar = uipanel(body, 'BorderType', 'none', 'Tooltip', 'Drag to change the column width (double-click: default)');
 bar.Layout.Row = 1;
 bar.Layout.Column = 2;
-bar.ButtonDownFcn = @(~, ~) startDrag(app, 1);
+% (R2019a: a uipanel in a uifigure has no ButtonDownFcn; the window's button-down callback
+% starts the drag when the click is on the bar, see figButtonDown)
+fig.WindowButtonDownFcn = @(~, ~) figButtonDown(app);
 S.bars = bar;
 body.RowHeight = {'1x'};   % (auto-placement may have added rows)
 
@@ -157,7 +173,7 @@ put(app.Mode640nmDropDown, r, 1, 2);
 % as before; syncUi copies it into this view, an edit here is written back (hdrViewEdit).
 S.hdrView = uitable(g, 'Data', cell(4, 2), 'ColumnName', {'mW'; 'ms'}, ...
     'RowName', {'488'; '561'; '640'; '730'}, 'ColumnEditable', [true true], ...
-    'ColumnWidth', {'1x', '1x'}, 'FontSize', 10, ...
+    'ColumnWidth', {70, 70}, 'FontSize', 10, ...   % (R2019a: no '1x' columns; see tableWidths)
     'Tooltip', ['Analog 640 nm: image powers (mW) and exposures (ms), e.g. "1, 5, 20"; ', ...
     'one image set per power x exposure (the 640 nm row is used)'], ...
     'CellEditCallback', @(~, evt) hdrViewEdit(app, evt));
@@ -172,7 +188,7 @@ put(app.StopAnalogButton, r, 1, 2);
 S = ico(S, app.StopAnalogButton, 'stop', 'Stop the Analog 640 nm run', 'Stop Analog');
 hide(bin, app.ListofLaserPowerstogenerateHDRimageMin1Max20Label);
 app.Mode640nmDropDown.ValueChangedFcn = @(~, ~) analogView(app);
-r = uigridlayout(g, [1 4], 'ColumnWidth', {'fit', 46, '1x', 50}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);
+r = uigridlayout(g, [1 4], 'ColumnWidth', {62, 46, '1x', 50}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);   % (R2019a: no 'fit')
 r.Layout.Row = 12;
 S.grids(end+1) = r;
 put(app.z_step_sizeumLabel, r, 1, 1);
@@ -185,7 +201,7 @@ app.AutoFocusStepSizeumEditFieldLabel.HorizontalAlignment = 'right';
 app.AutoFocusStepSizeumEditFieldLabel.Tooltip = ['Autofocus every this many um of the z-stack ', ...
     '(every round(AF / z step) layers; less than half a z step: no autofocus)'];
 put(app.AutoFocusStepSizeumEditField, r, 1, 4);
-r = uigridlayout(g, [1 2], 'ColumnWidth', {'fit', '1x'}, 'Padding', [0 0 0 0]);
+r = uigridlayout(g, [1 2], 'ColumnWidth', {70, '1x'}, 'Padding', [0 0 0 0]);   % (R2019a: no 'fit')
 r.Layout.Row = 13;
 S.grids(end+1) = r;
 put(app.AutoFocusDropDownLabel, r, 1, 1);
@@ -219,7 +235,7 @@ pg = uigridlayout(g, [2 1], 'RowHeight', {16, 32}, 'Padding', [0 0 0 0], 'RowSpa
 pg.Layout.Row = 5;
 S.grids(end+1) = pg;
 S.mutedLabels(end+1) = uilabel(pg, 'Text', 'Power level', 'FontSize', 12, 'FontWeight', 'bold');
-r = uigridlayout(pg, [1 5], 'ColumnWidth', {30, 70, 30, 'fit', '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);
+r = uigridlayout(pg, [1 5], 'ColumnWidth', {30, 70, 30, 26, '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);   % (R2019a: no 'fit')
 r.Layout.Row = 2;
 S.grids(end+1) = r;
 b = uibutton(r, 'ButtonPushedFcn', @(~, ~) powerStep(app, -0.5));
@@ -246,7 +262,7 @@ app.ImagecontrastLabel.HorizontalAlignment = 'left';
 put(app.Imagecontrast, r, 2, 2);
 % tools: AFG scan, save image, grid
 % (2026-12-03, Fengyi) AFG scan button larger, with "AFG" on it
-r = uigridlayout(g, [1 4], 'ColumnWidth', {92, 38, 'fit', '1x'}, 'RowHeight', {'1x'}, ...
+r = uigridlayout(g, [1 4], 'ColumnWidth', {92, 38, 56, '1x'}, 'RowHeight', {'1x'}, ...   % (R2019a: no 'fit')
     'Padding', [0 0 0 0], 'ColumnSpacing', 6);
 r.Layout.Row = 9;
 S.grids(end+1) = r;
@@ -308,7 +324,7 @@ S = ico(S, app.saveoffsetfordifferentcolorButton, 'save', ...
 app.OffsetView = uitable(g, 'Data', zeros(4, 4), ...
     'RowName', {'GalvoX'; 'GalvoY'; 'Det'; 'Ext'}, ...
     'ColumnName', {'488'; '561'; '640'; '730'}, 'ColumnEditable', true(1, 4), ...
-    'ColumnWidth', {'1x', '1x', '1x', '1x'}, 'FontSize', 11, ...
+    'ColumnWidth', {90, 90, 90, 90}, 'FontSize', 11, ...   % (R2019a: no '1x' columns; see tableWidths)
     'CellEditCallback', @(src, event) offsetViewEdit(app, event));
 app.OffsetView.Layout.Row = 4;
 app.OffsetView.Layout.Column = [1 2];
@@ -320,7 +336,7 @@ hide(bin, app.UITable_path, app.UITable_motor, app.UITable_offset, ...
 % pattern; row 2: Import / Export tiles, Lock at the right; tile grid 246 px (the module is
 % 30 px taller than before; moduleHeight sums the fixed rows)
 [S, g] = addModule(S, app, 'tiles', 'Tile pattern', 2, 1, 300, {24, 26, 260}, {'1x'});
-r = uigridlayout(g, [1 9], 'ColumnWidth', {'fit', 34, 'fit', 34, 'fit', 34, 8, 140, '1x'}, ...
+r = uigridlayout(g, [1 9], 'ColumnWidth', {32, 34, 56, 34, 58, 34, 8, 140, '1x'}, ...   % (R2019a: no 'fit')
     'Padding', [0 0 0 0], 'ColumnSpacing', 4);
 r.Layout.Row = 1;
 S.grids(end+1) = r;
@@ -336,7 +352,7 @@ put(app.CheckPointsEditField, r, 1, 6);
 put(app.createscanpatterncenterButton, r, 1, 8);
 S = ico(S, app.createscanpatterncenterButton, 'gridplus', ...
     'Create the V x H tile pattern around the current position', 'Create pattern');
-r = uigridlayout(g, [1 6], 'ColumnWidth', {110, 110, 8, 'fit', 20, '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 6);
+r = uigridlayout(g, [1 6], 'ColumnWidth', {110, 110, 8, 34, 20, '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 6);   % (R2019a: no 'fit')
 r.Layout.Row = 2;
 S.grids(end+1) = r;
 put(app.importtilesButton, r, 1, 1);
@@ -348,9 +364,17 @@ app.StatusLampLabel.Text = 'Lock';
 put(app.StatusLamp, r, 1, 5);
 app.StatusLamp.Tooltip = 'Green: only depth moves allowed';
 hide(bin, app.GreensignalwillblockmotionexceptinzaxisLabel);
-S.tileGrid = uihtml(g, 'HTMLSource', fullfile(fileparts(mfilename('fullpath')), 'tileGrid.html'), ...
-    'HTMLEventReceivedFcn', @(~, evt) tilePicked(app, evt));
-S.tileGrid.Layout.Row = 3;
+% (R2019a: no uihtml) the tile grid is a scrollable grid of buttons, one per tile, in a
+% panel with the colour of the HTML page (drawTileGrid; tileGrid.html is not used here)
+S.tilePanel = uipanel(g, 'BorderType', 'none');
+S.tilePanel.Layout.Row = 3;
+S.tileGrid = uigridlayout(S.tilePanel, [1 1], 'RowHeight', {56}, 'ColumnWidth', {'1x'}, ...
+    'Padding', [4 4 4 4], 'RowSpacing', 4, 'ColumnSpacing', 4, 'Scrollable', 'on');
+S.tileBtns = gobjects(0);
+S.tileShape = [];
+S.tileEmpty = uilabel(S.tileGrid, 'Text', 'No scan pattern yet: Create pattern or Import tiles.', ...
+    'FontSize', 12);
+S.mutedLabels(end+1) = S.tileEmpty;
 % the old row table stays (hidden): refreshTileTable fills it, the grid above shows it
 app.TileTable = uitable(bin, 'ColumnName', {'#'; 'Start'; 'End'; '488'; '561'; '640'; '730'}, ...
     'RowName', {}, 'Data', cell(0, 7));
@@ -418,7 +442,7 @@ for i = 1:numel(zItems)
     end
 end
 % (2026-12-03) X / Y / Z step and Min Z: 4 rows spread evenly over the box height, 28 px, font 13
-info = uigridlayout(mv, [7 4], 'ColumnWidth', {42, 92, '1x', 'fit'}, ...
+info = uigridlayout(mv, [7 4], 'ColumnWidth', {42, 92, '1x', 22}, ...   % (R2019a: no 'fit')
     'RowHeight', {28, '1x', 28, '1x', 28, '1x', 28}, 'Padding', [2 0 0 0], 'RowSpacing', 0, 'ColumnSpacing', 4);
 info.Layout.Row = 1; info.Layout.Column = 3;
 S.grids(end+1) = info;
@@ -495,7 +519,7 @@ b = uibutton(r, 'ButtonPushedFcn', @(~, ~) pressButton(app.rightButtonObj));
 S = ico(S, b, 'right', 'Detection lens - step', '', 18);
 % step drop-down (new): sets the detection lens step drop-down of the Beam alignment card
 % (ObjStepsizeDropDown) and runs its callback
-r = uigridlayout(ff, [1 5], 'ColumnWidth', {'1x', 'fit', 90, 'fit', '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);
+r = uigridlayout(ff, [1 5], 'ColumnWidth', {'1x', 26, 90, 70, '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);   % (R2019a: no 'fit')
 r.Layout.Row = 3;
 S.grids(end+1) = r;
 S.mutedLabels(end+1) = uilabel(r, 'Text', 'step', 'FontSize', 10);
@@ -521,7 +545,7 @@ b = uibutton(r, 'ButtonPushedFcn', @(~, ~) focusEditor(app));
 b.Layout.Column = 4;
 S = ico(S, b, 'edit', 'Focus editor (all tiles)', '', 18);
 app.TileFocusInfo = uilabel(ff, 'Text', 'Focus of this tile and wavelength', 'FontSize', 9, ...
-    'WordWrap', 'on', 'VerticalAlignment', 'center', 'HorizontalAlignment', 'center');
+    'VerticalAlignment', 'center', 'HorizontalAlignment', 'center');   % (R2019a: no WordWrap; syncUi wraps it)
 app.TileFocusInfo.Layout.Row = 7;
 [S, sv] = addBox(S, two, 1, '3  Save', {26, '1x', 26, '1x', 36, '1x', 26}, {104, '1x', 84});   % (2026-12-03) fields wider, rows fill the box
 sv.Parent.Parent.Layout.Column = 2;
@@ -580,6 +604,7 @@ hide(bin, app.TakingimagesonMbyNtileswithzstacksPanel, app.imageparametersPanel)
 
 %% store, theme, collapsed modules, timer
 setappdata(fig, 'lsLayout', S);
+tableWidths(app);   % (R2019a)
 keys = fieldnames(S.mods);
 for i = 1:numel(keys)
     open = ~any(strcmp(prefs.collapsed, keys{i}));
@@ -637,7 +662,7 @@ panel = uipanel(S.cols(col), 'BorderType', 'line');
 panel.Layout.Row = row;
 pg = uigridlayout(panel, [2 1], 'RowHeight', {24, '1x'}, 'ColumnWidth', {'1x'}, ...
     'Padding', [6 4 6 6], 'RowSpacing', 4);
-hg = uigridlayout(pg, [1 2], 'ColumnWidth', {'1x', 'fit'}, 'RowHeight', {'1x'}, ...
+hg = uigridlayout(pg, [1 2], 'ColumnWidth', {'1x', 0}, 'RowHeight', {'1x'}, ...   % (R2019a: no 'fit'; setModule sizes it)
     'Padding', [0 0 0 0], 'ColumnSpacing', 4);
 btn = uibutton(hg, 'Text', title, 'HorizontalAlignment', 'left', 'FontWeight', 'bold', ...
     'FontSize', 11, 'ButtonPushedFcn', @(~, ~) toggleModule(app, key));
@@ -759,7 +784,14 @@ S.icons(end+1) = struct('h', h, 'name', name, 'size', sz, 'onAccent', onAccent);
 end
 
 function applyIcons(S, c)
-% write the icons as SVG files in the theme colour (tempdir, once per theme) and set them
+% (R2019a: buttons cannot show SVG) write the icons as PNG files with transparency in the
+% theme colour (tempdir, once per colour) and set them. The masks (iconMasks.m) are the
+% SVG icons of iconSvg below, drawn at 16 / 18 / 20 / 22 px.
+persistent masks
+if isempty(masks)
+    masks = iconMasks();
+end
+sizes = [16 18 20 22];
 d = fullfile(tempdir, 'LightSheetIcons');
 if ~exist(d, 'dir')
     mkdir(d);
@@ -774,18 +806,31 @@ for i = 1:numel(S.icons)
     else
         col = c.txHex;
     end
-    f = fullfile(d, sprintf('%s_%d_%s.svg', e.name, e.size, col(2:end)));
+    name = e.name;
+    if ~isfield(masks, name)
+        name = 'stop';
+    end
+    [~, k] = min(abs(sizes - e.size));
+    f = fullfile(d, sprintf('%s_%d_%s.png', name, sizes(k), col(2:end)));
     if ~exist(f, 'file')
-        fid = fopen(f, 'w');
-        fprintf(fid, '%s', iconSvg(e.name, e.size, col));
-        fclose(fid);
+        writeIconPng(f, masks.(name){k}, sscanf(col(2:end), '%2x')');
     end
     e.h.Icon = f;
 end
 end
 
-function s = iconSvg(name, sz, col)
+function writeIconPng(f, alpha, rgb)
+% one colour, the shape in the alpha channel
+img = zeros([size(alpha) 3], 'uint8');
+for k = 1:3
+    img(:, :, k) = rgb(k);
+end
+imwrite(img, f, 'Alpha', alpha);
+end
+
+function s = iconSvg(name, sz, col) %#ok<DEFNU>
 % line icons on a 24 x 24 grid (2 px strokes, round ends), drawn for this app
+% (R2019a branch: not called; kept as the source of the masks in iconMasks.m)
 switch name
     case 'folder',    p = '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>';
     case 'open',      p = '<path d="M14 3h7v7"/><path d="M10 14L21 3"/><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/>';
@@ -849,10 +894,12 @@ if open
     m.btn.Text = [char(9662) '  ' upper(m.title)];
     h = moduleHeight(m);
     m.sum.Text = '';
+    m.hg.ColumnWidth = {'1x', 0};          % (R2019a: no 'fit') no summary while open
 else
     m.content.Visible = 'off';
     m.btn.Text = [char(9656) '  ' upper(m.title)];
     h = 36;
+    m.hg.ColumnWidth = {'1.3x', '1x'};     % title | one-line summary
 end
 m.h = h;
 rh = S.cols(m.col).RowHeight;
@@ -900,6 +947,22 @@ h = sum([rh{num}]) + m.content.RowSpacing * (numel(rh) - 1) + nnz(~num) * gap + 
     m.pg.RowHeight{1} + m.pg.RowSpacing + m.pg.Padding(2) + m.pg.Padding(4) + 4;
 end
 
+function figButtonDown(app)
+% (R2019a) a click in the window: start the column drag when it is on the bar between the
+% columns (x = padding + width of column 1 ... + 10 px, below the top bar)
+fig = app.UIFigure;
+S = getappdata(fig, 'lsLayout');
+if isempty(S)
+    return;
+end
+p = fig.CurrentPoint;
+x0 = S.root.Padding(1) + S.widths(1);
+yTop = fig.Position(4) - S.root.Padding(4) - S.root.RowHeight{1} - S.root.RowSpacing;
+if p(1) >= x0 - 1 && p(1) <= x0 + 11 && p(2) >= S.root.Padding(2) && p(2) <= yTop
+    startDrag(app, 1);
+end
+end
+
 function startDrag(app, k)
 fig = app.UIFigure;
 S = getappdata(fig, 'lsLayout');
@@ -938,6 +1001,21 @@ S = getappdata(app.UIFigure, 'lsLayout');
 cw = S.body.ColumnWidth;
 cw{1} = S.widths(1);
 S.body.ColumnWidth = cw;
+tableWidths(app);
+S = getappdata(app.UIFigure, 'lsLayout');
+S.tileShape = [];   % tile grid columns follow the width of column 2
+setappdata(app.UIFigure, 'lsLayout', S);
+end
+
+function tableWidths(app)
+% (R2019a: uitable has no '1x' columns) column widths of the HDR view and the offset
+% table from the width of column 1, so they fill the table as '1x' did
+S = getappdata(app.UIFigure, 'lsLayout');
+w1 = S.widths(1);
+half = floor((w1 - 6 - 8) / 2) - 12;            % one module of the Acquisition | Live pair
+S.hdrView.ColumnWidth = num2cell(max(40, floor((half - 60) / 2)) * [1 1]);   % row names ~45 px
+full = w1 - 6 - 12;                              % Beam alignment
+app.OffsetView.ColumnWidth = num2cell(max(50, floor((full - 80) / 4)) * [1 1 1 1]);   % row names ~62 px
 end
 
 function p = loadPrefs()
@@ -1191,18 +1269,7 @@ if isa(fcn, 'function_handle')
 end
 end
 
-function tilePicked(app, evt)
-% a tile of the tile grid was clicked: same as a click in the old tile table
-% (selectTileFromTable asks "Move the stage to tile N?" and moves after "Move")
-if ~strcmp(evt.HTMLEventName, 'pick')
-    return;
-end
-n = double(evt.HTMLEventData);
-if isempty(n) || ~isfinite(n)
-    return;
-end
-selectTileFromTable(app, struct('Indices', [n 1]));
-end
+% (R2019a: tilePicked, the uihtml event handler, is replaced by tileClicked)
 
 function depthStep(app, v)
 % Z step drop-down (depth; keys 1-6 do the same): set the hidden Depth step drop-down
@@ -1333,7 +1400,8 @@ try
 catch
 end
 fig.Color = c.bg;
-set([S.root, S.top, S.body, S.cols, S.pair], 'BackgroundColor', c.bg);
+% (R2019a: grid layouts have no BackgroundColor; they show the window / panel behind them,
+% so the root, columns, Reset / Start row get c.bg, module contents c.sf, boxes c.sf2)
 set(S.bars, 'BackgroundColor', c.bg);
 keys = fieldnames(S.mods);
 for i = 1:numel(keys)
@@ -1341,17 +1409,14 @@ for i = 1:numel(keys)
     m.panel.BackgroundColor = c.sf;
     setBorder(m.panel, c.bd);
 end
-g = S.grids(isvalid(S.grids));
-set(g, 'BackgroundColor', c.sf);
-S.runBar.BackgroundColor = c.bg;   % Reset / Start sit on the window background
 for i = 1:numel(S.boxes)
     if isvalid(S.boxes(i))
         S.boxes(i).BackgroundColor = c.sf2;
         setBorder(S.boxes(i), c.bd);
-        kids = findall(S.boxes(i), 'Type', 'uigridlayout');
-        set(kids, 'BackgroundColor', c.sf2);
     end
 end
+S.tilePanel.BackgroundColor = c.sf2;
+S = plainColors(S, c);   % (R2019a: no uifigure Theme) fields, labels, tables
 % buttons: their own colour, so they stand out from the panels (2026-12-02)
 btns = [findall(fig, 'Type', 'uibutton'); findall(fig, 'Type', 'uistatebutton')];
 special = [S.flatButtons(:); S.accentButtons(:); app.Button_5; app.Button_6];
@@ -1361,7 +1426,7 @@ set(S.flatButtons(isvalid(S.flatButtons)), 'BackgroundColor', c.sf, 'FontColor',
 set(S.mutedLabels(isvalid(S.mutedLabels)), 'FontColor', c.mu);
 set(S.accentButtons(isvalid(S.accentButtons)), 'BackgroundColor', c.ac, 'FontColor', c.acTx);
 set([app.Button_5, app.Button_6], 'BackgroundColor', c.acSoft, 'FontColor', c.tx);
-app.Button_5.Icon = cameraIcon(c.tx, c.acSoft);
+app.Button_5.Icon = cameraIconFile(c.tx, c.acSoft);   % (R2019a: Icon must be a file)
 S.separators.BackgroundColor = c.bd;
 applyIcons(S, c);
 set([app.TakingimagesonMbyNtileswithzstacksPanel, app.ExcitationLensandDetectionLensPanel, ...
@@ -1377,6 +1442,63 @@ function setBorder(p, col)
 try
     p.BorderColor = col;
 catch
+    try
+        p.HighlightColor = col;   % (R2019a: the line of a panel border)
+    catch
+    end
+end
+end
+
+function S = plainColors(S, c)
+% (R2019a: no uifigure Theme, so components keep black text / white fields on the dark
+% themes) Labels, check boxes, edit fields, drop-downs, spinners and tables that still had
+% the default colours when the layout was made (listed once) get the theme colours. Colours
+% set on purpose (red Min Z, AF hint, laser colours, ...) are not in the list.
+fig = S.app.UIFigure;
+if ~isfield(S, 'plain')
+    isCol = @(h, p, v) isprop(h, p) && isequal(round(h.(p) * 100), round(v * 100));
+    txt = [findall(fig, 'Type', 'uilabel'); findall(fig, 'Type', 'uicheckbox')];
+    txt = txt(arrayfun(@(h) isCol(h, 'FontColor', [0 0 0]), txt));
+    fld = [findall(fig, 'Type', 'uieditfield'); findall(fig, 'Type', 'uinumericeditfield'); ...
+        findall(fig, 'Type', 'uidropdown'); findall(fig, 'Type', 'uispinner'); ...
+        findall(fig, 'Type', 'uitextarea')];
+    fld = fld(arrayfun(@(h) isCol(h, 'FontColor', [0 0 0]) && (isCol(h, 'BackgroundColor', [1 1 1]) || ...
+        isCol(h, 'BackgroundColor', [0.96 0.96 0.96])), fld));
+    S.plain.txt = txt;
+    S.plain.fld = fld;
+    S.plain.fldBg = arrayfun(@(h) h.BackgroundColor, fld, 'UniformOutput', false);
+    S.plain.tbl = findall(fig, 'Type', 'uitable');
+end
+P = S.plain;
+set(P.txt(isvalid(P.txt)), 'FontColor', c.tx);
+for i = 1:numel(P.fld)
+    h = P.fld(i);
+    if ~isvalid(h)
+        continue;
+    end
+    if c.dark
+        set(h, 'BackgroundColor', 0.7 * c.sf2 + 0.3 * c.bd, 'FontColor', c.tx);
+    else
+        set(h, 'BackgroundColor', P.fldBg{i}, 'FontColor', c.tx);
+    end
+end
+tb = P.tbl(isvalid(P.tbl));
+if c.dark
+    set(tb, 'BackgroundColor', [c.sf2; 0.85 * c.sf2 + 0.15 * c.bd], 'ForegroundColor', c.tx);
+else
+    set(tb, 'BackgroundColor', [1 1 1; 0.94 0.94 0.94], 'ForegroundColor', c.tx);
+end
+end
+
+function f = cameraIconFile(fg, bg)
+% (R2019a) the camera picture of cameraIcon as a PNG file (Icon cannot be an RGB array)
+d = fullfile(tempdir, 'LightSheetIcons');
+if ~exist(d, 'dir')
+    mkdir(d);
+end
+f = fullfile(d, sprintf('camera_%s_%s.png', sprintf('%02X', round(fg * 255)), sprintf('%02X', round(bg * 255))));
+if ~exist(f, 'file')
+    imwrite(cameraIcon(fg, bg), f);
 end
 end
 
@@ -1524,10 +1646,16 @@ try
 
     % tile grid
     td = app.TileTable.Data;
-    key = {td, t, S.themeKey, nT};
-    if ~isfield(L, 'grid') || ~isequal(L.grid, key)
-        S.tileGrid.Data = tileGridData(app, td, t, c);
+    key = {td, t, S.themeKey, nT, S.tilePanel.Position(3)};
+    if ~isfield(L, 'grid') || ~isequal(L.grid, key) || isempty(S.tileShape)
+        S = drawTileGrid(app, S, tileGridData(app, td, t, c), c);   % (R2019a: buttons, not uihtml)
         L.grid = key;
+    end
+
+    % (R2019a: no WordWrap) the tile focus line (set by the app) on two lines when long
+    tf = app.TileFocusInfo.Text;
+    if ischar(tf) && numel(tf) > 34 && ~any(tf == newline)
+        app.TileFocusInfo.Text = wrapLine(tf, 34);
     end
 
     % summaries of collapsed modules
@@ -1548,6 +1676,88 @@ catch err
         lastMsg = err.message;
     end
 end
+end
+
+function s = wrapLine(s, n)
+% (R2019a) break a line at the last space before n characters (repeatedly)
+out = '';
+while numel(s) > n
+    k = find(s(1:n + 1) == ' ', 1, 'last');
+    if isempty(k)
+        k = n;
+    end
+    out = [out strtrim(s(1:k)) newline]; %#ok<AGROW>
+    s = strtrim(s(k + 1:end));
+end
+s = [out s];
+end
+
+function S = drawTileGrid(app, S, d, c)
+% (R2019a: no uihtml) the tile grid of tileGrid.html as buttons: tiles placed as on the
+% sample (rows = stage X down, columns = stage Z to the left), 56 px high, at least 62 px
+% wide (wider when they fit), saved = green tint, skipped = muted, current = accent tint +
+% bold; a click asks "Move the stage to tile N?" (selectTileFromTable, as the table click)
+gl = S.tileGrid;
+n = numel(d.tiles);
+availW = S.tilePanel.Position(3) - 8;
+if d.cols > 0 && d.cols * 66 <= availW
+    cw = repmat({'1x'}, 1, d.cols);
+else
+    cw = repmat({62}, 1, max(d.cols, 1));
+end
+shape = [d.rows, d.cols, n, availW];
+if ~isequal(S.tileShape, shape)
+    delete(S.tileBtns(isvalid(S.tileBtns)));
+    S.tileBtns = gobjects(0);
+    if n == 0
+        gl.RowHeight = {56};
+        gl.ColumnWidth = {'1x'};
+        S.tileEmpty.Visible = 'on';
+    else
+        S.tileEmpty.Visible = 'off';
+        gl.RowHeight = repmat({56}, 1, d.rows);
+        gl.ColumnWidth = cw;
+        S.tileBtns = gobjects(1, n);
+        for k = 1:n
+            t = d.tiles(k);
+            b = uibutton(gl, 'Text', '', 'FontSize', 10, 'FontName', 'Consolas', ...
+                'HorizontalAlignment', 'left', 'ButtonPushedFcn', @(~, ~) tileClicked(app, t.n));
+            b.Layout.Row = t.r;
+            b.Layout.Column = t.c;
+            S.tileBtns(k) = b;
+        end
+    end
+    S.tileShape = shape;
+end
+for k = 1:min(n, numel(S.tileBtns))
+    t = d.tiles(k);
+    b = S.tileBtns(k);
+    if strcmp(t.state, 'skip')
+        txt = {sprintf('%d', t.n), 'skip'};
+    else
+        txt = {sprintf('%d', t.n), ['S ' t.s], ['E ' t.e], t.f};
+    end
+    bg = c.sf;
+    fc = c.tx;
+    fw = 'normal';
+    if strcmp(t.state, 'saved')
+        bg = 0.82 * c.sf + 0.18 * c.ok;
+    elseif strcmp(t.state, 'skip')
+        bg = c.sf2;
+        fc = c.mu;
+    end
+    if t.n == d.cur
+        bg = 0.78 * c.sf + 0.22 * c.ac;
+        fw = 'bold';
+    end
+    set(b, 'Text', txt, 'BackgroundColor', bg, 'FontColor', fc, 'FontWeight', fw, ...
+        'Tooltip', sprintf('Tile %d  start %s  end %s  %s', t.n, t.s, t.e, t.f));
+end
+end
+
+function tileClicked(app, n)
+% a tile button was clicked: same as a click in the old tile table
+selectTileFromTable(app, struct('Indices', [n 1]));
 end
 
 function L = setIf(L, f, h, txt)
