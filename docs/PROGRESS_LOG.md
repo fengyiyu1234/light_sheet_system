@@ -6,6 +6,23 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-04: fix: saved theme / collapsed modules / width not restored (branch matlab-r2019a)
+
+Found while taking screenshots of the R2019a UI (Fengyi: "截图让我看一下ui"; theme colours do not
+matter for the 2019 version).
+
+- `selfmade/applyLayout.m`, `loadPrefs`: `any(strcmp(themeList(), pref))` on the 17 x 2 theme list
+  gave a 1 x 2 vector, so `&&` raised an error inside the `try`: the saved theme, the collapsed
+  modules and the width of column 1 were never restored (always Light - blue, defaults). Now only
+  column 1 (the keys) is compared. **The same code is on main (R2026b): still open there.**
+- Backup: `D:\LightSheet\light_sheet_fengyi\_archive\MMcodeOrcaV2\selfmade\applyLayout_r2019a_before_prefsfix.m`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_r2019a_before_prefsfix.md` (same folder).
+- Checks (R2019a): pref theme `nord` -> app starts with `nord` (before: `light-blue`); checkcode 0.
+  Screenshot of the whole window (Light - blue, 4 x 5 tile pattern): layout as on main v3.5,
+  nothing cut off or overlapping. Not tested on the microscope (UI only).
+
+---
+
 ## 2026-12-04: branch `matlab-r2019a` (MATLAB R2019a version; main stays R2026b)
 
 Request (Fengyi): a version that runs in MATLAB 2019 is still needed, but the R2026b version must
