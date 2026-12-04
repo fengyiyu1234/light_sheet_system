@@ -6,6 +6,87 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-03: channel / filter buttons two per row; larger AFG button
+
+Request (Fengyi, after looking at the entry below): AFG scan button larger with "AFG" on it;
+channel / filter buttons two per row and a bit longer.
+
+- `selfmade/applyLayout.m` only: `addPickRow` puts the buttons in 2 equal columns, 26 px rows
+  (Filter: 525/39, 593/40 | 676/37, 785/62 | Notch; Channel: 488 nm, 561 nm | 640 nm, 730 nm),
+  all 103 x 26 px at the default width. AFG scan button 92 x 38 px, icon + bold "AFG" (tooltip
+  unchanged). To keep Live channel no taller than Acquisition (else the Beam alignment cards are
+  squeezed), three of its '1x' gaps are now fixed (6 / 8 / 12 px).
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_pickbuttons2.m`,
+  `_archive/docs/PROGRESS_LOG_before_pickbuttons2.md`.
+- Checks (R2026b, no hardware): checkcode 0 messages; offline app screenshot: layout as above,
+  Beam alignment cards complete; 640 nm / 676/37 clicks select the buttons.
+- **Not tested on the microscope.**
+
+---
+
+## 2026-12-03: "Unfinished tiles" message; channel / filter as buttons; light path hidden
+
+Request (Fengyi): 1. Start imaging before every tile has start / end saved should show an
+error such as "unfinished tiles". 2. Channel and filter as selectable buttons instead of
+drop-downs, channel and filter buttons the same size. 3. The path1 drop-down (only one item)
+not shown.
+
+- Only `MMcodeOrcaV2/selfmade/applyLayout.m` changed (the .mlapp is not changed):
+  1. The Start button's callback is wrapped (`startChecked`): with no tile pattern, or when a tile
+     is not saved (Save + next) or skipped, a `uialert` "Unfinished tiles" lists the tile numbers
+     (first 30) and the imaging callback is not run (before, the callback only printed
+     "the tile N is not saved." in the command window, after the AFG commands). Otherwise the
+     original `startimagealltilesButtonPushed` runs unchanged.
+  2. Live channel: "Filter" row (525, 593, 676, 785, Notch; tooltips give the full filter names)
+     and "Channel" row (488, 561, 640, 730), state buttons in 5 equal columns (same size, 39 x 32
+     px at the default width). A click sets the hidden drop-down and runs its callback
+     (`LightwavelightValueChanged` / `FilterwheelValueChanged`, unchanged); a click on the selected
+     button chooses None. The selected button is filled with the laser colour of the old drop-down;
+     the timer (`syncUi`) keeps the buttons in step when the code sets the drop-down.
+  3. `LightPathDropDown` moved to the hidden panel (value stays `path1`).
+  640 nm Analog code not touched.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_pickbuttons.m`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_pickbuttons.md`.
+- Checks (R2026b, no hardware): checkcode `applyLayout.m` 0 messages. Offline app
+  (`openAppOffline`): buttons drawn as above; 561 -> laser switched ("Switched to 561nm"), 561 again
+  -> None; Notch -> `multi_notch`, 676 -> `676/37nm`; value set by code (730) shown after the sync;
+  Start with no pattern and with 2 of 4 tiles unsaved: the imaging callback did not run.
+- **Not tested on the microscope.**
+
+---
+
+## 2026-12-03: start-up offset defaults changed again
+
+Request (Fengyi): replace the defaults of the entry below with new values.
+
+- `MMcodeOrcaV2/states_record.xlsx`, Sheet5, now (Galvo_X, Galvo_Y, Detectionlens, Excitionlens):
+  488 nm -0.12, 0.135, -0.05, 4.29; 561 nm -0.14, 0.165, -0.02, 4.27;
+  640 nm -0.19, 0.185, -0.02, 4.29; 730 nm -0.13, 0.195, 0.03, 4.21. Galvo_Z stays 0.
+- Backup: `_archive/MMcodeOrcaV2/states_record_before_offsetdefaults2.xlsx`.
+- Checks (R2026b, no hardware): Sheet5 reads back these values; Sheets 1-4, 6, 7 identical to the backup.
+- Not tested on the microscope.
+
+---
+
+## 2026-12-03: new start-up offset defaults per color
+
+Request (Fengyi): use these values as the default offsets of each color when the app starts.
+
+- `MMcodeOrcaV2/states_record.xlsx`, Sheet5 (read at start-up into `app.state_offset` /
+  offset table; the app never writes back to this file). Was -0.19 / 0.195 / 0 / 4.34 for all
+  four colors; now (Galvo_X, Galvo_Y, Detectionlens, Excitionlens):
+  488 nm -0.115, 0.135, -0.059950371, 4.28998737;
+  561 nm -0.15, 0.165, -0.054952178, 4.25999708;
+  640 nm -0.18, 0.185, -0.06994299, 4.27999434;
+  730 nm -0.16, 0.195, -0.014967238, 4.19999549. Galvo_Z stays 0. App code not changed.
+- Backup: `_archive/MMcodeOrcaV2/states_record_before_offsetdefaults.xlsx`,
+  `_archive/docs/PROGRESS_LOG_before_offsetdefaults.md`.
+- Checks (R2026b, no hardware): `readtable(...,'Sheet',5)` gives the values above; Sheets 1-4, 6, 7
+  identical to the backup (`readcell`, `isequaln`).
+- Not tested on the microscope.
+
+---
+
 ## 2026-12-03: hardware-call review before the microscope test; compare with the old code's M26b initializer
 
 Request (Fengyi): before testing on the microscope, go through the code and make sure the UI calls

@@ -13,7 +13,7 @@ function applyLayout(app)
 %     column 1 : Acquisition (save folder, colors + power/exposure, 640 nm mode, HDR table
 %                (rows = wavelengths, mW / ms; edits written back to HDPRTable), Test
 %                matrix / Stop Analog, z step, AF step + method)
-%                | Live channel (wavelength, path, filter; laser power with arrows; exposure,
+%                | Live channel (filter and channel as button rows; laser power with arrows; exposure,
 %                contrast; AFG scan, save image, grid; Paint, centre, save Paint)
 %                Beam alignment (galvo X/Y, excitation and detection lens as 2 x 2 cards
 %                with arrows only, reset galvo + save offset, offset table)
@@ -195,28 +195,25 @@ S.afHint = uilabel(g, 'Text', '', 'FontSize', 10, 'FontColor', [0.85 0.2 0.2]);
 S.afHint.Layout.Row = 14;
 
 %% column 1, right of Acquisition: Live channel (with Paint at the bottom; no Paint module)
-% (2026-12-03, Fengyi's canvas edit, artboard "v3.5") top to bottom: path | filter (short),
-% "Channel" + wavelength drop-down (full width, the main control), "Power level" + - [mW] +,
+% (2026-12-03, Fengyi's canvas edit, artboard "v3.5") top to bottom: filter buttons,
+% "Channel" + wavelength buttons, "Power level" + - [mW] +,
 % Exp. ms / Contrast on two rows, tools, Paint; groups evenly spaced ('1x' gaps)
+% (2026-12-03, Fengyi) channel and filter are buttons of the same size, two per row (click = select,
+% click on the selected one = None) instead of drop-downs; the light path drop-down is hidden
+% (only 'path1'). The drop-downs stay (hidden) and keep the value: a click sets the value and
+% runs the drop-down's callback, as choosing it in the drop-down did (see pickItem / paintPicks).
 [S, g] = addModule(S, app, 'live', 'Live channel', 4, 1, 196, ...
-    {26, '1x', 54, '1x', 54, '1x', 62, '1x', 34, '1x', 34}, {'1x'});
-r = uigridlayout(g, [1 3], 'ColumnWidth', {84, 84, '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);
-r.Layout.Row = 1;
-S.grids(end+1) = r;
-put(app.LightPathDropDown, r, 1, 1);
-app.LightPathDropDown.Tooltip = 'Light path';
-put(app.Filterwheel, r, 1, 2);
-app.Filterwheel.Tooltip = 'Filter wheel';
-r = uigridlayout(g, [2 1], 'RowHeight', {16, 32}, 'Padding', [0 0 0 0], 'RowSpacing', 6);
-r.Layout.Row = 3;
-S.grids(end+1) = r;
-S.mutedLabels(end+1) = uilabel(r, 'Text', 'Channel', 'FontSize', 12, 'FontWeight', 'bold');
-put(app.Lightwavelight, r, 2, 1);
-app.Lightwavelight.FontSize = 15;
-app.Lightwavelight.FontWeight = 'bold';
-app.Lightwavelight.Tooltip = 'Channel (wavelength) of the Live View';
+    {109, 6, 78, 8, 54, '1x', 62, '1x', 38, 12, 34}, {'1x'});
+chan = {'488nm', '488 nm'; '561nm', '561 nm'; '640nm', '640 nm'; '730nm', '730 nm'};
+filt = {'525/39nm', '525/39', 'Filter 525/39 nm'; '593/40nm', '593/40', 'Filter 593/40 nm'; ...
+    '676/37nm', '676/37', 'Filter 676/37 nm'; '785/62nm', '785/62', 'Filter 785/62 nm'; ...
+    'multi_notch', 'Notch', 'Filter: reject 488/561/640 nm (multi-notch)'};
+[S, S.chanBtns] = addPickRow(S, app, g, 3, 'Channel', app.Lightwavelight, chan(:, 1), chan(:, 2), ...
+    strcat({'Channel '}, chan(:, 2), {' (click again: None, lasers off)'}));
+[S, S.filtBtns] = addPickRow(S, app, g, 1, 'Filter', app.Filterwheel, filt(:, 1), filt(:, 2), ...
+    strcat(filt(:, 3), {' (click again: None)'}));
 hide(bin, app.WavelengthLabel, app.LightPathDropDownLabel, app.LaserPowermWEditFieldLabel, ...
-    app.FilterwheelDropDownLabel);
+    app.FilterwheelDropDownLabel, app.Lightwavelight, app.Filterwheel, app.LightPathDropDown);
 % "Power level", then  - [ value ] +  mW   (short, left aligned)
 pg = uigridlayout(g, [2 1], 'RowHeight', {16, 32}, 'Padding', [0 0 0 0], 'RowSpacing', 6);
 pg.Layout.Row = 5;
@@ -248,11 +245,15 @@ app.ImagecontrastLabel.Text = 'Contrast';
 app.ImagecontrastLabel.HorizontalAlignment = 'left';
 put(app.Imagecontrast, r, 2, 2);
 % tools: AFG scan, save image, grid
-r = uigridlayout(g, [1 4], 'ColumnWidth', {36, 36, 'fit', '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 6);
+% (2026-12-03, Fengyi) AFG scan button larger, with "AFG" on it
+r = uigridlayout(g, [1 4], 'ColumnWidth', {92, 38, 'fit', '1x'}, 'RowHeight', {'1x'}, ...
+    'Padding', [0 0 0 0], 'ColumnSpacing', 6);
 r.Layout.Row = 9;
 S.grids(end+1) = r;
 put(app.AFG_scanButton, r, 1, 1);
-S = ico(S, app.AFG_scanButton, 'activity', 'AFG scan on / off');
+S = ico(S, app.AFG_scanButton, 'activity', 'AFG scan on / off', 'AFG', 18);
+app.AFG_scanButton.FontSize = 13;
+app.AFG_scanButton.FontWeight = 'bold';
 put(app.SaveImage, r, 1, 2);
 S = ico(S, app.SaveImage, 'image', 'Save image (one path)');
 put(app.ShowGridCheckBox, r, 1, 3);
@@ -553,6 +554,9 @@ app.startimagealltilesButton.FontWeight = 'bold';
 S.accentButtons(end+1) = app.startimagealltilesButton;
 S = ico(S, app.startimagealltilesButton, 'play', 'Image all tiles (z-stacks, all checked colors)', ...
     'Start imaging all tiles', 16, true);
+% (2026-12-03) a message before anything else when a tile has no start / end saved yet
+startFcn = app.startimagealltilesButton.ButtonPushedFcn;
+app.startimagealltilesButton.ButtonPushedFcn = @(src, evt) startChecked(app, startFcn, src, evt);
 rh = S.cols(2).RowHeight;
 rh{3} = 34;
 S.cols(2).RowHeight = rh;
@@ -1067,6 +1071,111 @@ else
 end
 end
 
+function [S, btns] = addPickRow(S, app, g, row, title, dd, values, texts, tips)
+% (2026-12-03) a title and state buttons for the values of a (hidden) drop-down, two per row
+% (2 equal columns, 26 px rows), so the channel and the filter buttons have the same size
+nR = ceil(numel(values) / 2);
+r = uigridlayout(g, [1 + nR, 2], 'RowHeight', [{16}, repmat({26}, 1, nR)], ...
+    'ColumnWidth', {'1x', '1x'}, 'Padding', [0 0 0 0], 'RowSpacing', 5, 'ColumnSpacing', 6);
+r.Layout.Row = row;
+S.grids(end+1) = r;
+l = uilabel(r, 'Text', title, 'FontSize', 12, 'FontWeight', 'bold');
+l.Layout.Row = 1;
+l.Layout.Column = [1 2];
+S.mutedLabels(end+1) = l;
+btns = gobjects(1, numel(values));
+for i = 1:numel(values)
+    b = uibutton(r, 'state', 'Text', texts{i}, 'Tooltip', tips{i}, 'UserData', values{i}, ...
+        'FontSize', 12, 'FontWeight', 'bold');
+    b.Layout.Row = 1 + ceil(i / 2);
+    b.Layout.Column = 2 - mod(i, 2);
+    b.ValueChangedFcn = @(~, ~) pickItem(app, dd, values{i});
+    btns(i) = b;
+end
+end
+
+function pickItem(app, dd, value)
+% channel / filter button clicked: set the hidden drop-down and run its callback (as choosing
+% the item in the drop-down did); a click on the selected button chooses 'None'
+if strcmp(char(dd.Value), value)
+    value = 'None';
+end
+dd.Value = value;
+cleanup = onCleanup(@() repaintPicks(app));   % buttons show the drop-down value, also after an error
+fcn = dd.ValueChangedFcn;
+if isa(fcn, 'function_handle')
+    fcn(dd, []);
+end
+end
+
+function repaintPicks(app)
+if ~isvalid(app) || ~isvalid(app.UIFigure)
+    return;
+end
+S = getappdata(app.UIFigure, 'lsLayout');
+if ~isempty(S)
+    paintPicks(app, S, themeColors(S.themeKey));
+end
+end
+
+function paintPicks(app, S, c)
+% the selected channel / filter button is on and filled with its laser colour
+% (same colours as LightwavelightValueChanged / FilterwheelValueChanged), the others are off
+col = struct('v', {'488nm', '561nm', '640nm', '730nm', '525/39nm', '593/40nm', '676/37nm', ...
+    '785/62nm', 'multi_notch'}, 'rgb', {[0 0.45 0.74], [0.47 0.67 0.19], [0.85 0.33 0.10], ...
+    [0.5 0 0], [0 0.45 0.74], [0.47 0.67 0.19], [0.85 0.33 0.10], [0.5 0 0], [0.49 0.18 0.56]});
+sets = {S.chanBtns, char(app.Lightwavelight.Value); S.filtBtns, char(app.Filterwheel.Value)};
+for k = 1:2
+    btns = sets{k, 1};
+    for i = 1:numel(btns)
+        b = btns(i);
+        if ~isvalid(b)
+            continue;
+        end
+        on = strcmp(b.UserData, sets{k, 2});
+        b.Value = on;
+        j = find(strcmp({col.v}, b.UserData), 1);
+        if on && ~isempty(j)
+            set(b, 'BackgroundColor', col(j).rgb, 'FontColor', [1 1 1]);
+        else
+            set(b, 'BackgroundColor', c.btn, 'FontColor', c.tx);
+        end
+    end
+end
+end
+
+function startChecked(app, startFcn, src, evt)
+% (2026-12-03) Start imaging all tiles: stop with a message when there is no tile pattern or
+% a tile has no start / end saved (and is not skipped); otherwise run the original callback
+n = size(app.xyzScanArray, 2);
+if n == 0
+    uialert(app.UIFigure, ['No tile pattern: create the scan pattern, then save Start and End ', ...
+        'on every tile.'], 'Unfinished tiles');
+    return;
+end
+cp = app.checkpoints_multipletile;
+done = false(1, n);
+if isfield(cp, 'saved')
+    for i = 1:min(n, numel(cp))
+        done(i) = isequal(cp(i).saved, true);
+    end
+end
+if ~all(done)
+    bad = find(~done);
+    list = strjoin(arrayfun(@num2str, bad(1:min(end, 30)), 'UniformOutput', false), ', ');
+    if numel(bad) > 30
+        list = [list ', ...'];
+    end
+    uialert(app.UIFigure, sprintf(['Unfinished tiles: %d of %d tiles have no start / end saved.\n', ...
+        'Tile %s.\n\nSave Start and End (then Save + next) on each of them, or skip the tile.'], ...
+        numel(bad), n, list), 'Unfinished tiles');
+    return;
+end
+if isa(startFcn, 'function_handle')
+    startFcn(src, evt);
+end
+end
+
 function tileStep(app, d)
 % previous / next tile: the hidden move-to-tile spinner and its callback, as before
 s = app.movetotileSpinner;
@@ -1342,6 +1451,12 @@ try
             app.Lightwavelight.FontColor = c.tx;
         end
         L.wl = wl;
+    end
+    % channel / filter buttons follow the (hidden) drop-downs, also when the code sets them
+    pick = {wl, char(app.Filterwheel.Value)};
+    if ~isfield(L, 'pick') || ~isequal(L.pick, pick)
+        paintPicks(app, S, c);
+        L.pick = pick;
     end
     % tile header
     nT = size(app.xyzScanArray, 2);
