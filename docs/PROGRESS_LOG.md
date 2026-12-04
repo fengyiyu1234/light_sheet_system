@@ -6,6 +6,28 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-04: no hover tooltips on the step / arrow buttons
+
+Request (Fengyi): remove the hover tooltips of all buttons that change a value by a step (arrow
+pad, depth buttons, the left / right buttons of every parameter, ...): they get in the way.
+Same change in the R2019 and R2026 versions, push both.
+
+- `MMcodeOrcaV2/selfmade/applyLayout.m` only (tooltip text set to `''`, nothing else changed),
+  16 buttons: arrow pad up / down / left / right (`Button`, `Button_4`, `Button_3`, `Button_2`),
+  depth Close to / Away from camera (`Button_5`, `Button_6`), previous / next tile, laser power
+  - / +, Fine focus detection lens ◀ / ▶, Beam alignment cards ◀ / ▶ (galvo X, galvo Y,
+  excitation lens, detection lens). Other buttons keep their tooltips (icon-only ones such as
+  Get position, Set Min Z, Set tile focus still show their name).
+- Same change on branch `matlab-r2019a` (`D:\LightSheet\light_sheet_fengyi_r2019a`), same day.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_notips.m`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_notips.md`.
+- Checks: checkcode 0 messages (main in R2026b, branch in R2019a and R2026b). Offline app
+  (`openAppOffline`, main in R2026b, branch in R2019a): all arrow / step buttons have an empty
+  Tooltip; 24 other buttons still have theirs.
+- **Not tested on the microscope** (UI only).
+
+---
+
 ## 2026-12-04: no range for Min Z
 
 Request (Fengyi): remove the allowed range of Min Z, since the absolute coordinates are not
