@@ -239,13 +239,13 @@ r = uigridlayout(pg, [1 5], 'ColumnWidth', {30, 70, 30, 26, '1x'}, 'Padding', [0
 r.Layout.Row = 2;
 S.grids(end+1) = r;
 b = uibutton(r, 'ButtonPushedFcn', @(~, ~) powerStep(app, -0.5));
-S = ico(S, b, 'minus', 'Laser power - 0.5 mW');
+S = ico(S, b, 'minus', '');
 put(app.LaserPower, r, 1, 2);
 app.LaserPower.FontSize = 14;
 app.LaserPower.HorizontalAlignment = 'center';
 app.LaserPower.Tooltip = 'Laser power (mW): type a number or use - / +';
 b = uibutton(r, 'ButtonPushedFcn', @(~, ~) powerStep(app, 0.5));
-S = ico(S, b, 'plus', 'Laser power + 0.5 mW');
+S = ico(S, b, 'plus', '');
 S.mutedLabels(end+1) = uilabel(r, 'Text', 'mW', 'Tooltip', 'Laser power of the Live channel (mW)');
 % exposure above contrast (labels and fields in one column each)
 r = uigridlayout(g, [2 3], 'ColumnWidth', {56, 56, '1x'}, 'RowHeight', {28, 28}, ...
@@ -389,11 +389,11 @@ r = uigridlayout(g, [1 3], 'ColumnWidth', {36, '1x', 36}, 'Padding', [0 0 0 0]);
 r.Layout.Row = 1;
 S.grids(end+1) = r;
 b = uibutton(r, 'ButtonPushedFcn', @(~, ~) tileStep(app, -1));
-S = ico(S, b, 'left', 'Previous tile', '', 18);
+S = ico(S, b, 'left', '', '', 18);
 S.tileLabel = uilabel(r, 'Text', 'Tile - / -', 'FontSize', 15, 'FontWeight', 'bold', ...
     'HorizontalAlignment', 'center');
 b = uibutton(r, 'ButtonPushedFcn', @(~, ~) tileStep(app, 1));
-S = ico(S, b, 'right', 'Next tile', '', 18);
+S = ico(S, b, 'right', '', '', 18);
 hide(bin, app.movetotileSpinnerLabel, app.movetotileSpinner);
 
 % 1 Move (Fengyi's canvas layout): arrow pad | depth J / K | X, Y, Z step + position, Min Z
@@ -407,10 +407,10 @@ put(app.Button_3, pad, 2, 1);    % left  (Z + step)
 put(app.GetPositionButton, pad, 2, 2);
 put(app.Button_2, pad, 2, 3);    % right (Z - step)
 put(app.Button_4, pad, 3, 2);    % down  (X + step)
-S = ico(S, app.Button, 'up', 'Stage X - step (arrow key up)', '', 22);
-S = ico(S, app.Button_4, 'down', 'Stage X + step (arrow key down)', '', 22);
-S = ico(S, app.Button_3, 'left', 'Y + step (stage Z motor; arrow key left)', '', 22);
-S = ico(S, app.Button_2, 'right', 'Y - step (stage Z motor; arrow key right)', '', 22);
+S = ico(S, app.Button, 'up', '', '', 22);
+S = ico(S, app.Button_4, 'down', '', '', 22);
+S = ico(S, app.Button_3, 'left', '', '', 22);
+S = ico(S, app.Button_2, 'right', '', '', 22);
 S = ico(S, app.GetPositionButton, 'crosshair', 'Read the stage position', '', 20);
 l = uilabel(pad, 'Text', 'XY stage, arrow keys', 'FontSize', 9, 'HorizontalAlignment', 'center');
 l.Layout.Row = 4; l.Layout.Column = [1 3];
@@ -515,11 +515,11 @@ r = uigridlayout(ff, [1 3], 'ColumnWidth', {36, '1x', 36}, 'Padding', [0 0 0 0],
 r.Layout.Row = 1;
 S.grids(end+1) = r;
 b = uibutton(r, 'ButtonPushedFcn', @(~, ~) pressButton(app.leftButtonObj));
-S = ico(S, b, 'left', 'Detection lens + step (same as the Beam alignment card)', '', 18);
+S = ico(S, b, 'left', '', '', 18);
 S.focusValue = uilabel(r, 'Text', '-', 'FontName', 'Consolas', 'FontSize', 14, ...
     'FontWeight', 'bold', 'HorizontalAlignment', 'center');
 b = uibutton(r, 'ButtonPushedFcn', @(~, ~) pressButton(app.rightButtonObj));
-S = ico(S, b, 'right', 'Detection lens - step', '', 18);
+S = ico(S, b, 'right', '', '', 18);
 % step drop-down (new): sets the detection lens step drop-down of the Beam alignment card
 % (ObjStepsizeDropDown) and runs its callback
 r = uigridlayout(ff, [1 5], 'ColumnWidth', {'1x', 26, 90, 70, '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);   % (R2019a: no 'fit')
@@ -589,8 +589,8 @@ rh{3} = 34;
 S.cols(2).RowHeight = rh;
 
 %% shortcut keys on the buttons (keys from selfmade/shortcutKeys.m)
-keyLabel(app.Button_5, keyMap, 'close', char(9650), 'Close to camera (Z - step, Min Z applies)');
-keyLabel(app.Button_6, keyMap, 'away', char(9660), 'Away from camera (Z + step)');
+keyLabel(app.Button_5, keyMap, 'close', char(9650), '');
+keyLabel(app.Button_6, keyMap, 'away', char(9660), '');
 S = ico(S, app.saveButton_3, 'tostart', 'Save the start (close to the camera) of this tile', ...
     withKey('Start', keyOf(keyMap, 'save_start')));
 S = ico(S, app.saveButton_4, 'toend', 'Save the end (away from the camera) of this tile', ...
@@ -711,10 +711,10 @@ v = uilabel(cg, 'Text', '-', 'FontName', 'Consolas', 'FontSize', 18, 'FontWeight
     'HorizontalAlignment', 'right');
 v.Layout.Column = [3 4];
 card.minus = uibutton(cg);
-S = ico(S, card.minus, 'left', [title ' - step']);
+S = ico(S, card.minus, 'left', '');
 card.minus.Layout.Row = 2; card.minus.Layout.Column = 1;
 card.plus = uibutton(cg);
-S = ico(S, card.plus, 'right', [title ' + step']);
+S = ico(S, card.plus, 'right', '');
 card.plus.Layout.Row = 2; card.plus.Layout.Column = 2;
 s = uilabel(cg, 'Text', ['step ' unit], 'FontSize', 10, 'HorizontalAlignment', 'right');
 s.Layout.Row = 2; s.Layout.Column = 3;
@@ -742,9 +742,9 @@ v = uilabel(cg, 'Text', '-', 'FontName', 'Consolas', 'FontSize', 18, 'FontWeight
 v.Layout.Column = [3 4];
 % (as in v2: left arrow = 1PR +step, right arrow = 1PR -step; callbacks unchanged)
 put(minusBtn, cg, 2, 1);
-S = ico(S, minusBtn, 'left', [title ' + step (1PR +step)']);
+S = ico(S, minusBtn, 'left', '');
 put(plusBtn, cg, 2, 2);
-S = ico(S, plusBtn, 'right', [title ' - step (1PR -step)']);
+S = ico(S, plusBtn, 'right', '');
 s = uilabel(cg, 'Text', 'step mm', 'FontSize', 10, 'HorizontalAlignment', 'right');
 s.Layout.Row = 2; s.Layout.Column = 3;
 put(dd, cg, 2, 4);
