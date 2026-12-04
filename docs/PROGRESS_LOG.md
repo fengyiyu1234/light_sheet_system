@@ -6,6 +6,25 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-04: fix: saved theme / collapsed modules / width not restored at start-up
+
+Request (Fengyi): fix on main too (found on branch `matlab-r2019a`, commit `ddb4b32`).
+
+- Branch `matlab-r2019a` (MATLAB R2019a version) was created today and pushed to GitHub; on this
+  PC it is the separate folder `D:\LightSheet\light_sheet_fengyi_r2019a` (git worktree). Its
+  changes are described in its own `docs/PROGRESS_LOG.md`; main was not changed by it.
+- `selfmade/applyLayout.m`, `loadPrefs`: `any(strcmp(themeList(), pref))` on the 17 x 2 theme list
+  gave a 1 x 2 vector, so `&&` raised an error inside the `try`: the saved theme, the collapsed
+  modules and the width of column 1 were never restored (always Light - blue and the defaults).
+  Now only column 1 (the keys) is compared. Same fix as on the branch.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_prefsfix.m`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_prefsfix.md`.
+- Checks (R2026b, offline mode): checkcode 0; prefs theme `nord`, collapsed `beam`, width 500 ->
+  the app starts with `nord`, Beam alignment collapsed, column 1 500 px (before: Light - blue,
+  defaults). The prefs of this PC were restored after the test. Not tested on the microscope (UI only).
+
+---
+
 ## 2026-12-03: channel / filter buttons two per row; larger AFG button
 
 Request (Fengyi, after looking at the entry below): AFG scan button larger with "AFG" on it;

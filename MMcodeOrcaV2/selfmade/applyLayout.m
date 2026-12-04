@@ -946,7 +946,10 @@ p.collapsed = {'paint'};
 p.w1 = 466;
 g = 'LightSheetControl';
 try
-    if ispref(g, 'theme') && any(strcmp(themeList(), getpref(g, 'theme')))
+    % (2026-12-04 fix) column 1 of themeList only: any() of the whole list gave a 1 x 2
+    % vector, && raised an error, so theme, collapsed modules and width were never restored
+    t = themeList();
+    if ispref(g, 'theme') && any(strcmp(t(:, 1), getpref(g, 'theme')))
         p.theme = getpref(g, 'theme');
     end
     if ispref(g, 'collapsed')
