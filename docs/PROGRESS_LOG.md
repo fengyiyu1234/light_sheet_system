@@ -6,6 +6,109 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-04: step labels "X step" / "Y step" -> arrows
+
+Request (Fengyi): "X step" should say up/down and "Y step" left/right (or U/D, L/R, or arrows).
+
+- `MMcodeOrcaV2/selfmade/applyLayout.m`, 1 Move box: `Updown_stepDropDownLabel` = "↕ step"
+  (`char(8597)`), `Leftright_stepDropDownLabel` = "↔ step" (`char(8596)`); the file stays ASCII.
+  Label column unchanged (42 px). (Tried first: "Up/Down" / "Left/Right" with a 70 px column;
+  arrows chosen to keep the row compact.)
+- Same change on branch `matlab-r2019a` (`D:\LightSheet\light_sheet_fengyi_r2019a`), same day.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_steplabels.m`,
+  `_archive/docs/PROGRESS_LOG_before_steplabels.md`.
+- Checks: checkcode 0 messages (main in R2026b, branch in R2019a). Offline app: screenshot
+  (R2026b) shows "↕ step", "↔ step", "Z step" aligned; R2019a: label texts are the two arrows.
+- **Not tested on the microscope** (UI only).
+
+---
+
+## 2026-12-04: tooltips of the three Paint buttons back
+
+Request (Fengyi): restore the hover tooltips of the three Paint buttons (after "no hover tooltips
+at all" below).
+
+- `MMcodeOrcaV2/selfmade/applyLayout.m`: the start-up pass that clears every tooltip now keeps
+  those of `PaintButton`, `CenterButton` and `SavepaintButton` (read before, set again after).
+  Texts as before: "Paint overview on / off (Paint on: the arrows move the Paint view, the depth
+  buttons and J / K are off)", "Move the stage to the centre of the painted area", "Save the Paint image".
+- Same change on branch `matlab-r2019a` (`D:\LightSheet\light_sheet_fengyi_r2019a`), same day.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_painttips.m`,
+  `_archive/docs/PROGRESS_LOG_before_painttips.md`.
+- Checks: checkcode 0 messages (main in R2026b, branch in R2019a). Offline app (R2026b and R2019a):
+  exactly 3 non-empty tooltips, the three above.
+- **Not tested on the microscope** (UI only).
+
+---
+
+## 2026-12-04: Live View grid = faint 20 x 20 grid over the whole image
+
+Request (Fengyi): the Grid check box should show a grid of small squares over the whole Live
+View, 20 per row / column, lines with low saturation and transparency (the magenta lines got in
+the way of the camera image).
+
+- `MMcodeOrcaV2/selfmade/applyLayout.m` only (`.mlapp` not changed): the Grid check box's
+  callback is wrapped by the new `liveGrid`. It first runs the original
+  `ShowGridCheckBoxValueChanged` (sets `flag_show_grid`), then in the "Live View" figure hides the
+  magenta centre cross and draws (on) / deletes (off) one line object, tag `liveGrid20`: 19 + 19
+  lines at every 1/20 of the image width / height, colour [0.80 0.82 0.85] (light grey), alpha 0.30,
+  0.5 pt, not clickable. EnableCam still unticks Grid when a new Live View opens, as before.
+- Same change on branch `matlab-r2019a` (`D:\LightSheet\light_sheet_fengyi_r2019a`), same day.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_livegrid.m`,
+  `_archive/docs/PROGRESS_LOG_before_livegrid.md`.
+- Checks: checkcode 0 messages (main in R2026b, branch in R2019a). Offline app + a stand-in
+  "Light Sheet Live View" figure with a 2048 x 2048 image and the two magenta lines (EnableCam
+  itself runs a blocking loop): Grid on -> 1 grid object with 38 lines, magenta hidden; Grid off ->
+  grid removed (R2026b and R2019a). Screenshot (R2026b): the grid covers the image, faint on bright areas.
+- **Not tested on the microscope** (with the real camera Live View).
+
+---
+
+## 2026-12-04: AFG button in its own orange; Min Z field wider
+
+Request (Fengyi): AFG is a very important button, give it a special colour; the Min Z field
+wider, so 6 digits fit.
+
+- `MMcodeOrcaV2/selfmade/applyLayout.m`:
+  - New `afgStyle`: the AFG scan button is orange in every theme (light themes: off = orange tint
+    with text / icon #9A3412, on = solid #EA580C with white text; dark themes: off = orange tint
+    with #FDBA74, on = solid #FB923C with dark text). `syncUi` calls it when the button state
+    changes (and after a theme change); Shutter / Paint keep the accent tint as before.
+  - Min Z: its grid spans columns 2-4 of the Move info grid, field 96 px (was about 56 px) + the
+    Set button; `ValueDisplayFormat = '%.7g'` so -123456.7 is shown in full (the default `%11.4g`
+    showed -1.235e+05).
+- Same change on branch `matlab-r2019a` (`D:\LightSheet\light_sheet_fengyi_r2019a`), same day.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_afgcolour.m` (before both),
+  `applyLayout_before_minzwide.m` (before the Min Z part), `_archive/docs/PROGRESS_LOG_before_afgcolour.md`.
+- Checks: checkcode 0 messages (main in R2026b, branch in R2019a). Offline app (main in R2026b,
+  branch in R2019a): AFG colours / icon colour as above in Light - blue, Dark - blue and
+  Midnight - amber, off and on; Min Z field 96 px, screenshot shows -123456.7 in full.
+- **Not tested on the microscope** (UI only).
+
+---
+
+## 2026-12-04: no hover tooltips at all
+
+Request (Fengyi): remove all hover tooltips (after the entry below, which removed only those of
+the step / arrow buttons).
+
+- `MMcodeOrcaV2/selfmade/applyLayout.m`: at the end of `applyLayout`,
+  `set(findall(fig, '-property', 'Tooltip'), 'Tooltip', '')` clears every tooltip (those set in
+  `applyLayout` and any from Design View); the tooltip of the 640 nm exposure field in Analog
+  (set by `analogView` at run time) is now `''`. The tooltip texts in `ico` / `keyLabel` calls are
+  left in the code but cleared at start-up.
+- `MMcodeOrcaV2/selfmade/tileGrid.html`: the hover text of a tile ("Tile n start .. end ..",
+  `b.title`) removed; the tile still shows its number, S / E values in the box.
+- Same change on branch `matlab-r2019a` (`D:\LightSheet\light_sheet_fengyi_r2019a`), same day.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/{applyLayout_before_notips_all.m,tileGrid_before_notips_all.html}`,
+  `_archive/docs/PROGRESS_LOG_before_notips_all.md`.
+- Checks: checkcode 0 messages (main in R2026b, branch in R2019a). Offline app (main in R2026b,
+  branch in R2019a): 298 / 235 objects with a Tooltip property, 0 non-empty at start, after
+  640 nm mode -> Analog and back, and after the UI timer ran.
+- **Not tested on the microscope** (UI only).
+
+---
+
 ## 2026-12-04: no hover tooltips on the step / arrow buttons
 
 Request (Fengyi): remove the hover tooltips of all buttons that change a value by a step (arrow

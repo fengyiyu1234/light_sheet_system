@@ -259,6 +259,10 @@ S = ico(S, app.SaveImage, 'image', 'Save image (one path)');
 put(app.ShowGridCheckBox, r, 1, 3);
 app.ShowGridCheckBox.Text = 'Grid';
 app.ShowGridCheckBox.Tooltip = 'Show a grid on the Live View';
+% (2026-12-04, Fengyi) Grid = a faint 20 x 20 grid over the whole Live View image (liveGrid);
+% the original callback still runs (flag_show_grid), its magenta centre cross stays hidden
+gridFcn = app.ShowGridCheckBox.ValueChangedFcn;
+app.ShowGridCheckBox.ValueChangedFcn = @(src, evt) liveGrid(app, gridFcn, src, evt);
 % rows evenly spaced ('1x' gaps); Paint at the bottom, a thin line in the gap above it
 r = uigridlayout(g, [1 4], 'ColumnWidth', {80, 36, 36, '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 6);
 r.Layout.Row = 11;
@@ -423,13 +427,13 @@ info = uigridlayout(mv, [7 4], 'ColumnWidth', {42, 92, '1x', 'fit'}, ...
 info.Layout.Row = 1; info.Layout.Column = 3;
 S.grids(end+1) = info;
 put(app.Updown_stepDropDownLabel, info, 1, 1);
-app.Updown_stepDropDownLabel.Text = 'X step';
+app.Updown_stepDropDownLabel.Text = [char(8597) ' step'];   % (2026-12-04, Fengyi) up / down arrow; was 'X step'
 put(app.Updown_stepDropDown, info, 1, 2);
 S.xVal = uilabel(info, 'Text', '-', 'FontName', 'Consolas', 'FontSize', 14, 'FontWeight', 'bold', ...
     'HorizontalAlignment', 'right', 'Tooltip', 'Stage X position (um)');
 S.xVal.Layout.Row = 1; S.xVal.Layout.Column = 3;
 put(app.Leftright_stepDropDownLabel, info, 3, 1);
-app.Leftright_stepDropDownLabel.Text = 'Y step';
+app.Leftright_stepDropDownLabel.Text = [char(8596) ' step'];   % (2026-12-04, Fengyi) left / right arrow; was 'Y step'
 put(app.Leftright_stepDropDown, info, 3, 2);
 S.yVal = uilabel(info, 'Text', '-', 'FontName', 'Consolas', 'FontSize', 14, 'FontWeight', 'bold', ...
     'HorizontalAlignment', 'right', 'Tooltip', 'Y position (stage Z motor, um)');
@@ -463,13 +467,15 @@ app.MinZEditFieldLabel.Text = 'Min Z';
 app.MinZEditFieldLabel.HorizontalAlignment = 'left';
 app.MinZEditFieldLabel.FontColor = [0.9 0.25 0.25];
 app.MinZEditFieldLabel.FontWeight = 'bold';
-mz = uigridlayout(info, [1 2], 'ColumnWidth', {'1x', 32}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);
-mz.Layout.Row = 7; mz.Layout.Column = 2;
+% (2026-12-04, Fengyi) Min Z field wide enough for 6 digits: 96 px, over columns 2-4
+mz = uigridlayout(info, [1 3], 'ColumnWidth', {96, 32, '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 4);
+mz.Layout.Row = 7; mz.Layout.Column = [2 4];
 S.grids(end+1) = mz;
 put(app.MinZEditField, mz, 1, 1);
 % (2026-12-04) no range for Min Z: the absolute stage coordinates are not reliable, so the
 % Design View limits [-9000 0] could block a valid value
 app.MinZEditField.Limits = [-Inf Inf];
+app.MinZEditField.ValueDisplayFormat = '%.7g';   % 6 digits shown in full (not -1.235e+05)
 b = uibutton(mz, 'ButtonPushedFcn', @(~, ~) minZHere(app));
 S = ico(S, b, 'pin', 'Set Min Z = the current depth');
 hide(bin, app.Inout_stepDropDownLabel, app.Inout_stepDropDown, app.StagepositionLabel, ...
@@ -595,6 +601,13 @@ t = timer('Tag', 'LightSheetUiSync', 'ExecutionMode', 'fixedSpacing', 'Period', 
     'BusyMode', 'drop', 'TimerFcn', @(~, ~) syncUi(app));
 addlistener(fig, 'ObjectBeingDestroyed', @(~, ~) stopTimer(t));
 start(t);
+
+%% (2026-12-04) no hover tooltips at all (Fengyi): clear every Tooltip, also those of Design View
+% (2026-12-04, Fengyi) except the three Paint buttons (Paint, centre, save Paint): theirs are kept
+keepTip = [app.PaintButton, app.CenterButton, app.SavepaintButton];
+keepText = get(keepTip, 'Tooltip');
+set(findall(fig, '-property', 'Tooltip'), 'Tooltip', '');
+set(keepTip, {'Tooltip'}, keepText);
 
 %% report components that are still on the window (not placed above)
 names = properties(app);
@@ -759,6 +772,28 @@ if nargin < 7, onAccent = false; end
 h.Text = txt;
 h.Tooltip = tip;
 S.icons(end+1) = struct('h', h, 'name', name, 'size', sz, 'onAccent', onAccent);
+end
+
+function afgStyle(b, c, on)
+% (2026-12-04, Fengyi) AFG scan is an important button: the same orange in every theme.
+% Off = orange tint with dark orange text, on = solid orange. Icon in the text colour.
+hex = @(s) sscanf(s(2:end), '%2x')' / 255;
+if c.dark
+    org = '#FB923C'; onTx = '#1C0F05'; offTx = '#FDBA74';
+else
+    org = '#EA580C'; onTx = '#FFFFFF'; offTx = '#9A3412';
+end
+if on
+    b.BackgroundColor = hex(org);
+    tx = onTx;
+else
+    b.BackgroundColor = 0.72 * c.sf2 + 0.28 * hex(org);
+    tx = offTx;
+end
+b.FontColor = hex(tx);
+T.icons = struct('h', b, 'name', 'activity', 'size', 18, 'onAccent', false);
+c.txHex = tx;
+applyIcons(T, c);
 end
 
 function applyIcons(S, c)
@@ -993,6 +1028,37 @@ else
 end
 end
 
+function liveGrid(app, gridFcn, src, evt)
+% (2026-12-04, Fengyi) the Grid check box: a 20 x 20 grid of thin, faint lines over the
+% whole Live View image (instead of the magenta centre cross), so it does not hide the sample
+if isa(gridFcn, 'function_handle')
+    gridFcn(src, evt);   % original callback (sets flag_show_grid, shows the cross)
+end
+f = findall(groot, 'Type', 'figure');
+for i = 1:numel(f)
+    if ~isvalid(f(i)) || ~contains(char(f(i).Name), 'Live View')
+        continue;
+    end
+    set(findobj(f(i), 'Type', 'Line', 'Color', 'm'), 'Visible', 'off');
+    delete(findobj(f(i), 'Tag', 'liveGrid20'));
+    im = findobj(f(i), 'Type', 'image');
+    if ~app.ShowGridCheckBox.Value || isempty(im)
+        continue;
+    end
+    im = im(1);
+    ax = ancestor(im, 'axes');
+    [h, w] = size(im.CData(:, :, 1));
+    n = 20;
+    xs = 0.5 + (1:n-1) * w / n;
+    ys = 0.5 + (1:n-1) * h / n;
+    e = nan(1, n-1);
+    x = [reshape([xs; xs; e], 1, []), reshape([repmat([0.5; w + 0.5], 1, n-1); e], 1, [])];
+    y = [reshape([repmat([0.5; h + 0.5], 1, n-1); e], 1, []), reshape([ys; ys; e], 1, [])];
+    line(ax, x, y, 'Color', [0.80 0.82 0.85 0.30], 'LineWidth', 0.5, 'Tag', 'liveGrid20', ...
+        'HitTest', 'off', 'PickableParts', 'none');
+end
+end
+
 function tf = liveViewOpen()
 f = findall(groot, 'Type', 'figure');
 tf = false;
@@ -1036,7 +1102,7 @@ function analogView(app)
 an = strcmp(app.Mode640nmDropDown.Value, 'Analog');
 if an
     app.Exposure_640EditField.Enable = 'off';
-    app.Exposure_640EditField.Tooltip = 'Not used in Analog (exposures come from the list below)';
+    app.Exposure_640EditField.Tooltip = '';   % (2026-12-04) no tooltips
 else
     app.Exposure_640EditField.Enable = 'on';
     app.Exposure_640EditField.Tooltip = '';
@@ -1487,13 +1553,19 @@ try
         L.hdr = hd;
     end
 
-    % toggle buttons (Shutter, AFG scan, Paint): accent tint while on
-    tg = [app.ShutterButton, app.AFG_scanButton, app.PaintButton];
+    % toggle buttons (Shutter, Paint): accent tint while on
+    tg = [app.ShutterButton, app.PaintButton];
     on = logical([tg.Value]);
     if ~isfield(L, 'tg') || ~isequal(L.tg, on)
         set(tg(on), 'BackgroundColor', c.acSoft);
         set(tg(~on), 'BackgroundColor', c.btn);
         L.tg = on;
+    end
+    % AFG scan: its own orange (afgStyle), solid while on
+    on = logical(app.AFG_scanButton.Value);
+    if ~isfield(L, 'afg') || ~isequal(L.afg, on)
+        afgStyle(app.AFG_scanButton, c, on);
+        L.afg = on;
     end
 
     % the Z step drop-down follows the Depth step drop-down (also when set by the keys 1-6)
