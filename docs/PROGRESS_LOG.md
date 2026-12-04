@@ -6,6 +6,57 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-04: no range for Min Z
+
+Request (Fengyi): remove the allowed range of Min Z, since the absolute coordinates are not
+accurate; then: make the same change in the R2019 and R2026 versions.
+
+- `MMcodeOrcaV2/selfmade/applyLayout.m`: after `MinZEditField` is put in the Tile Z & focus grid,
+  `app.MinZEditField.Limits = [-Inf Inf]` (before: `[-9000 0]` from Design View; that line in the
+  `.mlapp` is not changed, the `.mlapp` is not edited). Min Z is still used as before: J / Close to
+  camera (`Button_5Pushed`) and the depth move of the tile code stop at Min Z; "Set" (pin) puts
+  the current depth there without clamping now.
+- Same change on main (`D:\LightSheet\light_sheet_fengyi`), same day.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_minzlimits.m`,
+  `_archive/docs/{PROGRESS_LOG,V5_app_guide}_before_minzlimits.md`.
+- Checks: checkcode `applyLayout.m` 0 messages (R2019a and R2026b); in R2019a and R2026b a numeric
+  edit field with limits [-9000 0] set to [-Inf Inf] accepts -12000 and 500.
+- **Not tested on the microscope.**
+
+---
+
+## 2026-12-04: notes for running this version on another PC (old microscope PC); prefs fix also on main
+
+Request (Fengyi): this version will be cloned to other computers too; where are the COM ports and
+the Micro-Manager path, how to find the `.cfg` there; `config\configuration_03132026.cfg` is the one
+needed there. Write it into the log. **No code changed** (only this entry and one row in
+`V5_app_guide.md` 6.2: the `loadPrefs` fix is now also on main, 2026-12-04, not committed there yet).
+
+- Get this version on another PC: `git clone -b matlab-r2019a https://github.com/fengyiyu1234/light_sheet_system.git`
+  (or `git fetch origin` + `git checkout matlab-r2019a` / `git worktree add ../light_sheet_fengyi_r2019a matlab-r2019a`).
+  Do not open a pull request into main.
+- Settings in `MMcodeOrcaV2/init_hardware.m` (this branch, lines ~113-124; main ~92-103):
+  `portObis488nm/561nm/640nm/730nm`, `portASI`, `portDet`, `portExt1`, `portFWDet`,
+  `microManagerFolder`, `pathToCfgFile` (`cameraLabel` / `stageLabel` ~141-142, normally unchanged).
+- `config/configuration_03132026.cfg` (old PC) vs `configuration_11172026.cfg` (new PC): identical
+  except the ASI Tiger port, **COM13** vs COM7. To use it on the old PC, change in `init_hardware.m`:
+  1. `pathToCfgFile = fullfile(repoDir, 'config', 'configuration_03132026.cfg');` (the repo copy)
+  2. `portASI = 'COM13';`
+  3. `microManagerFolder` = the Micro-Manager folder of that PC (old PC: Micro-Manager 1.4).
+  4. COM ports from the Device Manager of that PC. Old PC values noted in the script: 730 nm COM17,
+     excitation lens COM7, detection lens COM15, filter wheel COM11; 488/561/640 nm COM4/5/6.
+  5. Micro-Manager 1.4: `initializeMicroManager` needs `<MM folder>\plugins\Micro-Manager\MMCoreJ.jar`;
+     if it is not there, the old loading (`InitiateHardware` + `config/javaclasspath.txt` in `prefdir`)
+     is needed: not done yet, ask first.
+  Then run `init_hardware`: the port table must show 8 x Match.
+- Finding the files on another PC: `which init_hardware -all` (MATLAB); Micro-Manager:
+  `Get-ChildItem "C:\Program Files" -Directory -Filter "Micro-Manager*"` (PowerShell); the `.cfg` in
+  use is shown in the Micro-Manager start-up dialog, or search `*.cfg` files containing `HamamatsuHam`.
+- Not done yet: none of the above is applied to `init_hardware.m` (it still has the new-PC values).
+  Not tested on the old PC or the microscope.
+
+---
+
 ## 2026-12-04: fix: saved theme / collapsed modules / width not restored (branch matlab-r2019a)
 
 Found while taking screenshots of the R2019a UI (Fengyi: "截图让我看一下ui"; theme colours do not

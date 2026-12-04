@@ -234,7 +234,8 @@ microscope). Priority: **High** = wrong hardware state or lost/misplaced data,
 
 | Where | Problem | Status |
 |---|---|---|
-| `selfmade/applyLayout.m`, `loadPrefs` | `any(strcmp(themeList(), ...))` on the 2-column theme list gave a 1 x 2 vector; `&&` raised an error inside `try`, so the saved theme, collapsed modules and column width were never restored at start-up | Fixed 2026-12-04 on branch `matlab-r2019a` (column 1 only); **still open on main** |
+| `MinZEditField` (Min Z) | the Design View limits `[-9000 0]` rejected Min Z values outside that range, but the absolute stage coordinates are not reliable | Removed 2026-12-04: `applyLayout` sets `Limits = [-Inf Inf]` (also on main); Min Z still stops J / Close to camera and the tile-depth moves |
+| `selfmade/applyLayout.m`, `loadPrefs` | `any(strcmp(themeList(), ...))` on the 2-column theme list gave a 1 x 2 vector; `&&` raised an error inside `try`, so the saved theme, collapsed modules and column width were never restored at start-up | Fixed 2026-12-04 on branch `matlab-r2019a` and on main (column 1 only) |
 | `ImagesavingdirectoryButtonPushed` (was open bug 5) | cancelling `uigetdir` wrote `0` to `app.dirname` and `pathEditField` | Fixed 2026-11-04: cancel keeps the old folder (not tested on the microscope) |
 | `RunAutoFocusButtonPushed` (was open bug 11) | wavelength "None" gave a dimension error in `dynamic_focus` | Gone 2026-11-04: the Run AutoFocus button and callback were removed (imaging always passes a real colour) |
 | `StopAnalogButtonPushed`, `SvAFG2ButtonPushed` | `ChangePowerObis` arguments in the wrong order; 640 nm went to 1 mW | Fixed 2026-11-04 (not tested on the microscope) |
