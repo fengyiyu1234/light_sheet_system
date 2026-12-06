@@ -307,8 +307,10 @@ S.grids(end+1) = r;
 put(app.Reset_galvo_XYButton, r, 1, 3);
 S = ico(S, app.Reset_galvo_XYButton, 'reset', 'Galvo X and Y back to 0 V', 'Reset galvo');
 put(app.saveoffsetfordifferentcolorButton, r, 1, 1);
+% (2026-12-06, Fengyi) same colour as Start imaging all tiles (accent button, icon in the accent text colour)
+S.accentButtons(end+1) = app.saveoffsetfordifferentcolorButton;
 S = ico(S, app.saveoffsetfordifferentcolorButton, 'save', ...
-    'Save the galvo and lens values as the offset of this color', 'Save offset');
+    'Save the galvo and lens values as the offset of this color', 'Save offset', 16, true);
 % offset table (rows = items, columns = colors); UITable_offset stays hidden with the data
 app.OffsetView = uitable(g, 'Data', zeros(4, 4), ...
     'RowName', {'GalvoX'; 'GalvoY'; 'Det'; 'Ext'}, ...
@@ -1058,14 +1060,23 @@ for i = 1:numel(f)
     ax = ancestor(im, 'axes');
     [h, w] = size(im.CData(:, :, 1));
     n = 20;
+    % (2026-12-06, Fengyi) the centre cross a bit thicker and clearer, the other lines fainter
+    c = n / 2;   % index of the centre line
     xs = 0.5 + (1:n-1) * w / n;
     ys = 0.5 + (1:n-1) * h / n;
-    e = nan(1, n-1);
-    x = [reshape([xs; xs; e], 1, []), reshape([repmat([0.5; w + 0.5], 1, n-1); e], 1, [])];
-    y = [reshape([repmat([0.5; h + 0.5], 1, n-1); e], 1, []), reshape([ys; ys; e], 1, [])];
-    line(ax, x, y, 'Color', [0.80 0.82 0.85 0.30], 'LineWidth', 0.5, 'Tag', 'liveGrid20', ...
-        'HitTest', 'off', 'PickableParts', 'none');
+    gridLine(ax, xs([1:c-1, c+1:end]), ys([1:c-1, c+1:end]), w, h, [0.80 0.82 0.85 0.18], 0.5);
+    gridLine(ax, xs(c), ys(c), w, h, [0.80 0.82 0.85 0.55], 1.2);
 end
+end
+
+function gridLine(ax, xs, ys, w, h, col, lw)
+% vertical lines at xs and horizontal lines at ys over the whole image, as one line object
+k = numel(xs);
+m = numel(ys);
+x = [reshape([xs; xs; nan(1, k)], 1, []), reshape([repmat([0.5; w + 0.5], 1, m); nan(1, m)], 1, [])];
+y = [reshape([repmat([0.5; h + 0.5], 1, k); nan(1, k)], 1, []), reshape([ys; ys; nan(1, m)], 1, [])];
+line(ax, x, y, 'Color', col, 'LineWidth', lw, 'Tag', 'liveGrid20', ...
+    'HitTest', 'off', 'PickableParts', 'none');
 end
 
 function d = offsetFolder(app)

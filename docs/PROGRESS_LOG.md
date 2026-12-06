@@ -6,6 +6,42 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-06: Save offset button in the colour of Start imaging all tiles
+
+Request (Fengyi): give the Save offset button the same colour as Start imaging all tiles.
+
+- `MMcodeOrcaV2/selfmade/applyLayout.m`: `saveoffsetfordifferentcolorButton` is added to
+  `S.accentButtons` (accent background, accent text colour, in every theme, like Start imaging /
+  Live View / Save + next) and its icon is drawn in the accent text colour (`ico(..., 16, true)`).
+  Font weight unchanged.
+- Same change on both branches (main and `matlab-r2019a`).
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_saveoffsetcolour.m`,
+  `_archive/docs/PROGRESS_LOG_before_saveoffsetcolour.md` (both repos).
+- Checks: checkcode `applyLayout.m` 0 (R2026b on main, R2019a on the branch). Offline app in both
+  releases: Save offset and Start imaging have the same background / text colour (light-blue
+  theme: [0.129 0.376 0.878] / white), icon white.
+- **Not tested on the microscope** (UI only).
+
+---
+
+## 2026-12-06: Live View grid: centre cross clearer, other lines fainter
+
+Request (Fengyi): in the grid of the Grid check box, stress the centre lines a little (a bit
+thicker), and make the other lines fainter.
+
+- `MMcodeOrcaV2/selfmade/applyLayout.m`, `liveGrid`: the 20 x 20 grid is now two line objects
+  (new local function `gridLine`, both tagged `liveGrid20`): the centre cross (line 10 of 19 in
+  each direction) width 1.2, colour [0.80 0.82 0.85] alpha 0.55; the other 36 lines width 0.5,
+  alpha 0.18 (before: all 38 lines width 0.5, alpha 0.30).
+- Same change on both branches (main and `matlab-r2019a`, the function is the same on both).
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_gridcentre.m`,
+  `_archive/docs/PROGRESS_LOG_before_gridcentre.md` (both repos).
+- Checks: checkcode `applyLayout.m` 0 (R2026b on main, R2019a on the branch). `liveGrid` run on a
+  test image in both releases: 2 centre lines width 1.2 + 36 lines width 0.5; picture checked.
+- **Not tested on the microscope** (UI only).
+
+---
+
 ## 2026-12-06: 640 nm power cap = maxPower too (follow-up)
 
 Request (Fengyi): also use the max power for 640 nm (approves changing the 640 nm block).
