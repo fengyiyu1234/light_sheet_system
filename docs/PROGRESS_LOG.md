@@ -6,6 +6,102 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-04: log line per tile (layers imaged, start / end time)
+
+Request (Fengyi): the log should give, for every tile, the number of layers really imaged (not
+the zero-filled layers) and the start and end time (to see where the imaging time goes).
+
+- `LightSheetControl.mlapp`, `startimagealltilesButtonPushed`: a struct `tile_log` (tile, start
+  time, layers, zero-filled layers, skipped) is set at the top of every tile; `layers` =
+  `numel(positions)` (this tile's start..end on the z grid, per color), `pad` =
+  `numel(global_positions) - layers`. The line of a tile is written when the next tile starts,
+  after the loop (`[cancelled]` if Cancel was pressed) and in `catch` (`[error: ...]`).
+  New private method `logTileTime` (after `showKeyStatus`) writes it and flushes the log, e.g.
+  `[tile] tile 3/12: 85 layers imaged x 2 colors (488/640), 20 zero-filled not counted, 14:18:31 - 14:22:00 (3 min 29 s)`;
+  a skipped tile: `[tile] tile 4/12: skipped (blank images only), ...`. Errors inside it are
+  swallowed (a log line never stops the imaging). Nothing else in the run changed; the colour
+  blocks and the 640 nm Analog code are not touched.
+- `appModel.mat` and `document.xml` edited with the same text; 59 callbacks + editable section
+  verbatim in `document.xml`; `appModel.mat` differs only in this callback (+18 lines) and the
+  editable section (+27 lines); diff of `document.xml` = only these lines; zip entry order kept.
+  (First attempt dropped the empty lines in `appModel.mat`, because `strsplit` collapses
+  consecutive newlines by default: use `'CollapseDelimiters', false`. Caught by the verbatim
+  check and redone from the backup.)
+- Same change on branch `matlab-r2019a` (same `.mlapp` file on both).
+- Backup: `_archive/MMcodeOrcaV2/LightSheetControl_before_tilelog.mlapp`,
+  `_archive/docs/PROGRESS_LOG_before_tilelog.md` (both repos).
+- Checks: checkcode 308 -> 310 (R2026b) and 290 -> 292 (R2019a); the +2 are "'tile_index' is also
+  the name of a property" on the two new lines that use the loop variable (56 such messages
+  before). `logTileTime` body run with a stand-in app (R2026b): normal, cancelled, skipped and
+  error lines as above. Not run: a whole imaging run (needs the camera).
+- **Not tested on the microscope.**
+
+---
+
+## 2026-12-04: start / end fields coloured (green = saved on this tile, grey = not)
+
+Request (Fengyi): the key status line shows "start -" / "end -" until start / end are saved on
+the current tile, but one has to look for it. Colour it: grey when not saved, green when saved
+(or colour the start / end number boxes).
+
+- The boxes were coloured (the status line is one label written by `showKeyStatus` in the
+  `.mlapp`; colouring part of it needs an HTML label, which R2019a does not have).
+- `MMcodeOrcaV2/selfmade/applyLayout.m`, `syncUi` (timer): `startofeachtileEditField` /
+  `endofeachtileEditField` (3 Save) green bold text on a light green box (theme colour `ok`) when
+  `startSavedTile` / `endSavedTile` = current tile, grey text (theme `mu`) on the normal box when
+  not. Same test as the "-" in the status line; follows the theme; written only on change.
+- `LightSheetControl.mlapp`: `startSavedTile` and `endSavedTile` moved from the private to the
+  public properties block (applyLayout cannot read private properties); declarations unchanged,
+  one comment line added. `appModel.mat` and `document.xml` edited with the same text, editable
+  section + 59 callbacks verbatim in `document.xml`, diff = only these lines, zip entry order kept.
+  640 nm Analog code not touched.
+- Same change on branch `matlab-r2019a` (`D:\LightSheet\light_sheet_fengyi_r2019a`), same day
+  (the `.mlapp` was identical on both before, and is identical after).
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_savecolor.m`,
+  `_archive/MMcodeOrcaV2/LightSheetControl_before_savecolor.mlapp`,
+  `_archive/docs/PROGRESS_LOG_before_savecolor.md` (in both repos).
+- Checks: checkcode `applyLayout.m` 0 messages (R2026b and R2019a); `.mlapp` 308 (R2026b) and
+  290 (R2019a), same as before. Offline app (`openAppOffline`, R2026b and R2019a): tile 2 nothing
+  saved = both grey; start saved = start green, end grey; both saved = both green; tile 3 = both
+  grey; back to tile 2 = both green. Screenshot (R2026b, light-blue): green boxes as expected.
+- **Not tested on the microscope.**
+
+---
+
+## 2026-12-04: Import / Export offsets; Save offset left, Reset galvo right
+
+Request (Fengyi): below the per-channel offset table, buttons to import and export the offsets
+(to load them instead of adjusting every value by hand). Save offset aligned with the left edge
+of the table, Reset galvo (rarely used) with the right edge.
+
+- `MMcodeOrcaV2/selfmade/applyLayout.m` only (`.mlapp` not changed):
+  - Beam alignment row 3: Save offset at the left, Reset galvo at the right (columns {170, '1x', 130}).
+  - New row 5 below the table: **Import offsets**, **Export offsets** (`offsetsImport`,
+    `offsetsExport`, start folder = image folder `app.dirname` if set, else the current folder).
+    Export writes `app.state_offset` (Offset, Galvo_X, Galvo_Y, Detectionlens, Excitionlens) to
+    .xlsx (sheet `1_Offset`, file replaced) or .csv; default name `offsets_yyyyMMdd_HHmm.xlsx`.
+    Import reads sheet `1_Offset` (export file or an `imaging_params_*.xlsx` of an earlier run),
+    else the first sheet / the csv; rows matched by the color name (`Offset`, e.g. 488nm), else
+    in order; only the four value columns are taken (Galvo_Z ignored). A confirmation shows the
+    new values of every color; then `state_offset`, the hidden `UITable_offset` and the table are
+    updated. Nothing moves at once: the offsets are used the next time a color is selected or
+    imaged (as after Save offset). Missing columns / colors or non-numbers: message, nothing changed.
+  - Room for row 5: module rows {'1x', '1x', 28, 118, 26} (were {'1x', '1x', 32, 128}); card
+    padding [8 3 8 4] (was [8 4 8 6]).
+- Same change on main (`D:\LightSheet\light_sheet_fengyi`), same day.
+- Backup: `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_offsetio.m`,
+  `_archive/docs/PROGRESS_LOG_before_offsetio.md`.
+- Checks: checkcode 0 messages (R2019a). Offline app in R2019a, file dialogs and confirmation
+  answered by test stand-ins: export xlsx equals `state_offset`; csv export; import of an
+  imaging_params-like xlsx (rows in reverse order, extra Galvo_Z column, Galvo_X + 0.5) gives the
+  right values per color; Cancel changes nothing; csv import restores the values; a file without
+  the columns and one with a missing color give a message and change nothing. On main (R2026b)
+  the screenshot shows the cards complete and the table without a scroll bar.
+- **Not tested on the microscope.** R2019a layout not seen (R2019a cannot capture a uifigure):
+  check there that the table shows its 4 rows without a scroll bar.
+
+---
+
 ## 2026-12-04: step labels "X step" / "Y step" -> arrows
 
 Request (Fengyi): "X step" should say up/down and "Y step" left/right (or U/D, L/R, or arrows).
