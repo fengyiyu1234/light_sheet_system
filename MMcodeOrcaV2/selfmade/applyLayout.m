@@ -286,7 +286,7 @@ hide(bin, app.PaintModePanel, app.UpButton, app.DownButton, app.LeftButton, app.
 
 %% column 1: Beam alignment (galvo X/Y and lenses as cards in 2 x 2, arrows only)
 [S, g] = addModule(S, app, 'beam', 'Beam alignment', 1, 2, 560, ...
-    {'1x', '1x', 32, 128}, {'1x', '1x'});   % fills column 1 below the pair
+    {'1x', '1x', 28, 118, 26}, {'1x', '1x'});   % fills column 1 below the pair (row 5: import / export offsets; 2026-12-04: rows 3-4 were 32, 128)
 S.mods.beam.fill = true;   % open: takes the rest of column 1 ('1x')
 stepItems = {'0.1', '0.05', '0.01', '0.005', '0.001'};   % galvo step (V), as in v2
 [S, S.galvoX, ddX] = addCard(S, g, [1 1], 'Galvo X', 'V', stepItems, '0.01');
@@ -299,13 +299,14 @@ S.galvoY.plus.ButtonPushedFcn  = @(~, ~) galvoStep(app, 'Y',  str2double(ddY.Val
 [S, S.det] = addLensCard(S, g, [2 2], 'Detection lens', app.leftButtonObj, app.rightButtonObj, app.ObjStepsizeDropDown);
 hide(bin, app.galvo_XSlider, app.galvo_XSliderLabel, app.galvo_YSlider, app.galvo_YSliderLabel, ...
     app.ExtStepsizeDropDownLabel, app.ObjStepsizeDropDownLabel, app.ExcitationLensandDetectionLensPanel);
-% (Fengyi's canvas edit) reset galvo and save offset in one row above the offset table
-r = uigridlayout(g, [1 3], 'ColumnWidth', {130, 170, '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 6);
+% (Fengyi's canvas edit) reset galvo and save offset in one row above the offset table;
+% (2026-12-04, Fengyi) Save offset at the left edge of the table, Reset galvo (rarely used) at the right
+r = uigridlayout(g, [1 3], 'ColumnWidth', {170, '1x', 130}, 'Padding', [0 0 0 0], 'ColumnSpacing', 6);
 r.Layout.Row = 3; r.Layout.Column = [1 2];
 S.grids(end+1) = r;
-put(app.Reset_galvo_XYButton, r, 1, 1);
+put(app.Reset_galvo_XYButton, r, 1, 3);
 S = ico(S, app.Reset_galvo_XYButton, 'reset', 'Galvo X and Y back to 0 V', 'Reset galvo');
-put(app.saveoffsetfordifferentcolorButton, r, 1, 2);
+put(app.saveoffsetfordifferentcolorButton, r, 1, 1);
 S = ico(S, app.saveoffsetfordifferentcolorButton, 'save', ...
     'Save the galvo and lens values as the offset of this color', 'Save offset');
 % offset table (rows = items, columns = colors); UITable_offset stays hidden with the data
@@ -316,6 +317,14 @@ app.OffsetView = uitable(g, 'Data', zeros(4, 4), ...
     'CellEditCallback', @(src, event) offsetViewEdit(app, event));
 app.OffsetView.Layout.Row = 4;
 app.OffsetView.Layout.Column = [1 2];
+% (2026-12-04, Fengyi) import / export the offsets of all colors (offsetsImport / offsetsExport)
+r = uigridlayout(g, [1 3], 'ColumnWidth', {150, 150, '1x'}, 'Padding', [0 0 0 0], 'ColumnSpacing', 6);
+r.Layout.Row = 5; r.Layout.Column = [1 2];
+S.grids(end+1) = r;
+b = uibutton(r, 'ButtonPushedFcn', @(~, ~) offsetsImport(app));
+S = ico(S, b, 'import', '', 'Import offsets');
+b = uibutton(r, 'ButtonPushedFcn', @(~, ~) offsetsExport(app));
+S = ico(S, b, 'export', '', 'Export offsets');
 hide(bin, app.UITable_path, app.UITable_motor, app.UITable_offset, ...
     app.RollSlider, app.RollSliderLabel, app.RollScanButton);
 
@@ -692,7 +701,7 @@ p = uipanel(g, 'BorderType', 'line');
 p.Layout.Row = row(1);   % row = [row column] in a 2-column grid
 p.Layout.Column = row(end);
 cg = uigridlayout(p, [2 4], 'RowHeight', {'1x', 28}, 'ColumnWidth', {40, 40, '1x', 64}, ...
-    'Padding', [8 4 8 6], 'RowSpacing', 2, 'ColumnSpacing', 4);
+    'Padding', [8 3 8 4], 'RowSpacing', 2, 'ColumnSpacing', 4);   % (2026-12-04: was [8 4 8 6])
 l = uilabel(cg, 'Text', title, 'FontSize', 11);
 l.Layout.Column = [1 2];
 v = uilabel(cg, 'Text', '-', 'FontName', 'Consolas', 'FontSize', 18, 'FontWeight', 'bold', ...
@@ -722,7 +731,7 @@ p = uipanel(g, 'BorderType', 'line');
 p.Layout.Row = row(1);
 p.Layout.Column = row(end);
 cg = uigridlayout(p, [2 4], 'RowHeight', {'1x', 28}, 'ColumnWidth', {40, 40, '1x', 64}, ...
-    'Padding', [8 4 8 6], 'RowSpacing', 2, 'ColumnSpacing', 4);
+    'Padding', [8 3 8 4], 'RowSpacing', 2, 'ColumnSpacing', 4);   % (2026-12-04: was [8 4 8 6])
 l = uilabel(cg, 'Text', title, 'FontSize', 11);
 l.Layout.Column = [1 2];
 v = uilabel(cg, 'Text', '-', 'FontName', 'Consolas', 'FontSize', 18, 'FontWeight', 'bold', ...
@@ -1057,6 +1066,125 @@ for i = 1:numel(f)
     line(ax, x, y, 'Color', [0.80 0.82 0.85 0.30], 'LineWidth', 0.5, 'Tag', 'liveGrid20', ...
         'HitTest', 'off', 'PickableParts', 'none');
 end
+end
+
+function d = offsetFolder(app)
+% start folder of the offset import / export dialogs: the image folder if set, else the current one
+d = pwd;
+try
+    if ~isempty(app.dirname) && isfolder(char(app.dirname))
+        d = char(app.dirname);
+    end
+catch
+end
+end
+
+function offsetsExport(app)
+% (2026-12-04, Fengyi) write the offsets of all colors (app.state_offset) to a file: the same
+% table as sheet 1_Offset of the imaging_params_*.xlsx files, so both can be imported again
+stamp = char(datetime('now', 'Format', 'yyyyMMdd_HHmm'));
+[f, p] = uiputfile({'*.xlsx', 'Excel (*.xlsx)'; '*.csv', 'CSV (*.csv)'}, 'Export offsets', ...
+    fullfile(offsetFolder(app), ['offsets_' stamp '.xlsx']));
+if isequal(f, 0)
+    return;
+end
+file = fullfile(p, f);
+try
+    if endsWith(lower(file), '.csv')
+        writetable(app.state_offset, file);
+    else
+        if exist(file, 'file')
+            delete(file);   % replace it (the dialog asked); writetable would keep other sheets
+        end
+        writetable(app.state_offset, file, 'Sheet', '1_Offset');
+    end
+    fprintf('Offsets exported: %s\n', file);
+catch err
+    uialert(app.UIFigure, err.message, 'Export offsets');
+end
+end
+
+function offsetsImport(app)
+% (2026-12-04, Fengyi) read the offsets of all colors from a file written by Export offsets,
+% or from sheet 1_Offset of an imaging_params_*.xlsx; after a confirmation they replace
+% app.state_offset (and the tables). Nothing moves now: the offsets are used the next time
+% a color is selected or imaged, as after Save offset.
+[f, p] = uigetfile({'*.xlsx;*.xls;*.csv', 'Offsets (*.xlsx, *.xls, *.csv)'}, 'Import offsets', ...
+    offsetFolder(app));
+if isequal(f, 0)
+    return;
+end
+file = fullfile(p, f);
+t = [];
+try
+    if ~endsWith(lower(file), '.csv')
+        try
+            t = readtable(file, 'Sheet', '1_Offset');
+        catch
+            t = [];
+        end
+    end
+    if ~istable(t) || isempty(t)
+        t = readtable(file);
+    end
+catch err
+    uialert(app.UIFigure, err.message, 'Import offsets');
+    return;
+end
+names = {'Galvo_X', 'Galvo_Y', 'Detectionlens', 'Excitionlens'};
+cur = app.state_offset;
+n = height(cur);
+if ~all(ismember(names, t.Properties.VariableNames))
+    uialert(app.UIFigure, sprintf('%s has no offset table (columns %s).', f, strjoin(names, ', ')), ...
+        'Import offsets');
+    return;
+end
+% rows matched by the color name (column Offset, e.g. 488nm), else in order
+hasName = ismember('Offset', t.Properties.VariableNames) && ismember('Offset', cur.Properties.VariableNames);
+if hasName
+    [ok, idx] = ismember(strtrim(string(cur.Offset)), strtrim(string(t.Offset)));
+    if ~all(ok)
+        uialert(app.UIFigure, sprintf('%s has no row for: %s', f, strjoin(string(cur.Offset(~ok)), ', ')), ...
+            'Import offsets');
+        return;
+    end
+elseif height(t) >= n
+    idx = (1:n)';
+else
+    uialert(app.UIFigure, sprintf('%s has %d rows, %d colors are needed.', f, height(t), n), 'Import offsets');
+    return;
+end
+new = cur;
+for i = 1:numel(names)
+    v = t.(names{i});
+    v = v(idx);
+    if ~isnumeric(v) || any(~isfinite(v))
+        uialert(app.UIFigure, sprintf('%s: column %s is not a number in every row.', f, names{i}), ...
+            'Import offsets');
+        return;
+    end
+    new.(names{i}) = double(v(:));
+end
+lines = strings(n, 1);
+for k = 1:n
+    if hasName
+        lbl = string(cur.Offset(k));
+    else
+        lbl = "row " + k;
+    end
+    lines(k) = sprintf('%s:  GalvoX %.4f   GalvoY %.4f   Det %.4f   Ext %.4f', lbl, ...
+        new.Galvo_X(k), new.Galvo_Y(k), new.Detectionlens(k), new.Excitionlens(k));
+end
+sel = uiconfirm(app.UIFigure, sprintf('Replace the offsets of all colors with these values from %s?\n\n%s', ...
+    f, strjoin(lines, newline)), 'Import offsets', 'Options', {'Import', 'Cancel'}, ...
+    'DefaultOption', 2, 'CancelOption', 2);
+if ~strcmp(sel, 'Import')
+    return;
+end
+app.state_offset = new;
+app.UITable_offset.Data = new;
+refreshOffsetView(app);
+fprintf('Offsets imported from %s (used the next time a color is selected).\n', file);
 end
 
 function tf = liveViewOpen()
@@ -1534,6 +1662,25 @@ try
     nT = size(app.xyzScanArray, 2);
     t = app.movetotileSpinner.Value;
     L = setIf(L, 'tile', S.tileLabel, sprintf('Tile %d / %d', t, nT));
+    % (2026-12-04, Fengyi) start / end fields of 3 Save: green when saved on this tile, grey
+    % when not (same test as "start - | end -" in the key status line, showKeyStatus)
+    se = [t >= 1 && app.startSavedTile == t, t >= 1 && app.endSavedTile == t];
+    key = {se, S.themeKey};
+    if ~isfield(L, 'se') || ~isequal(L.se, key)
+        flds = [app.startofeachtileEditField, app.endofeachtileEditField];
+        for i = 1:2
+            if se(i)
+                flds(i).FontColor = c.ok;
+                flds(i).FontWeight = 'bold';
+                flds(i).BackgroundColor = 0.78 * c.sf + 0.22 * c.ok;
+            else
+                flds(i).FontColor = c.mu;
+                flds(i).FontWeight = 'normal';
+                flds(i).BackgroundColor = c.sf;
+            end
+        end
+        L.se = key;
+    end
 
     % positions (the hidden Stage_Hardware fields are updated by the move callbacks)
     x = app.Stage_HardwareX_EditField.Value;
