@@ -6,6 +6,58 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-06: laser power cap = the laser's own max power (was fixed 30 / 20 mW)
+
+Request (Fengyi): 30 mW is too conservative, 730 nm needs more; use the laser's max power, also
+for 640 nm (approves changing the 640 nm block). Made on main (two entries there), copied here.
+
+- New `OBISgeneral/MaxPowerObis.m`: sends `SOUR:POW:LIM:HIGH?` (W), reads the value and the
+  `OK`, returns mW; on no number (`ERR-...`, timeout) it warns and returns the fallback.
+- `init_hardware.m`: after the four laser structs, `allLasers(k).maxPower = MaxPowerObis(port, 30)`
+  for every OBIS laser and prints `<nm> nm laser: max power <x> mW`. The fixed `maxPower = 30`
+  lines stay as fallback. (Same block as on main.)
+- `LightSheetControl.mlapp` (copied from main, the same file on both): `LaserPowerValueChanged`
+  no longer cuts at 30 (only < 0 -> 0); `ChangePowerObis` clamps each laser to its `maxPower`.
+  `startimagealltilesButtonPushed`: all four colors clamp to `app.allLasers(k).maxPower` (was
+  20 / 20 / 20 / 30 mW for 488 / 561 / 640 / 730) and their `ChangePowerObis(..., reference_power, 50)`
+  use `maxPower` instead of 50 (640: also the temporary CW mode for autofocus inside Analog).
+  Nothing else in the Analog code changed: the Analog power matrix still maps mW to volts with
+  `calib_P/calib_V` (max 5 V); the `0, 50` (power off) calls are unchanged. Contains the bug 17
+  edit below.
+- Backup: `_archive/MMcodeOrcaV2/LightSheetControl_before_maxpower.mlapp`,
+  `_archive/MMcodeOrcaV2/init_hardware_before_maxpower.m`,
+  `_archive/docs/PROGRESS_LOG_before_maxpower.md`, `_archive/docs/V5_app_guide_before_maxpower.md`.
+- Checks (R2019a): checkcode app 292 -> 292, `init_hardware.m` 2 -> 2, `MaxPowerObis.m` 0.
+- **Not tested on the microscope.** At start-up, check the printed max power of each laser.
+
+---
+
+## 2026-12-06: "Folder not empty" warning before imaging (bug 17); bug 16 found
+
+Request (Fengyi): can the next sample be imaged right after a run (the very first version got
+stuck)? Then: fix bug 17 first, warn when the save folder is not empty (bug 16 not now).
+
+- Code reading (main and this branch, same `.mlapp`): a second run is fine (Live View closed and
+  camera stopped at the start, INTERNAL trigger per tile, lasers / camera / AFG off and stage
+  back at the normal end and at Cancel, window unfrozen after an error, a new scan pattern
+  clears all tile data). Found: bug 16 (error during 640 nm Analog: laser and camera trigger not
+  restored; work-around Stop Analog; added to `V5_app_guide.md` 6.1) and bug 17 (same save
+  folder: two samples mixed).
+- Bug 17 fixed: new `selfmade/existingImagingData.m` (folders `488nm`..`730nm`, `power*_exp*`,
+  files `imaging_params_*.xlsx`, top level only); `startimagealltilesButtonPushed`, after the
+  "choose at least one color" check: `questdlg` "Folder not empty" lists them, **Cancel**
+  (default) stops, **Continue anyway** images as before. 640 nm Analog code not touched.
+- Same change on main (`D:\LightSheet\light_sheet_fengyi`): the `.mlapp` is the same file on both
+  (it also holds the maxPower edit of another session made on main the same day, see the main log).
+- Backup: `_archive/MMcodeOrcaV2/LightSheetControl_before_folderwarn.mlapp`,
+  `_archive/docs/{V5_app_guide,PROGRESS_LOG}_before_folderwarn.md`.
+- Checks: checkcode app 292 -> 292 (R2019a), `existingImagingData.m` 0. Helper test in R2019a:
+  empty / unrelated / missing folder -> nothing; `488nm`, `power5_exp20`, `imaging_params_...xlsx`
+  -> all listed. Not run: the app itself (needs the hardware).
+- **Not tested on the microscope.**
+
+---
+
 ## 2026-12-04: log line per tile (layers imaged, start / end time)
 
 Request (Fengyi): the log should give, for every tile, the number of layers really imaged (not
