@@ -329,7 +329,17 @@ if (avilableLasers(4))
     allLasers(indAllLasers) = laser730nm;    
 end
 
-SwitchOnOffObis(allLasers(1).serialPort,0); 
+% (2026-12-06) Power cap of each laser = the highest power the laser itself accepts
+% (SOUR:POW:LIM:HIGH?), instead of the fixed 30 mW above (kept as fallback if the
+% laser does not answer). ChangePowerObis and the app clamp to allLasers(k).maxPower.
+for k = 1:numel(allLasers)
+    if allLasers(k).available && strcmp(allLasers(k).ControlType, 'OBIS')
+        allLasers(k).maxPower = MaxPowerObis(allLasers(k).serialPort, allLasers(k).maxPower);
+        fprintf('%d nm laser: max power %.1f mW\n', allLasers(k).wavelength, allLasers(k).maxPower);
+    end
+end
+
+SwitchOnOffObis(allLasers(1).serialPort,0);
 SwitchOnOffObis(allLasers(2).serialPort,0); 
 SwitchOnOffObis(allLasers(3).serialPort,0);
 SwitchOnOffObis(allLasers(4).serialPort,0);

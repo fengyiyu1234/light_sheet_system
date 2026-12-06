@@ -6,6 +6,103 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-06: 640 nm power cap = maxPower too (follow-up)
+
+Request (Fengyi): also use the max power for 640 nm (approves changing the 640 nm block).
+
+- `startimagealltilesButtonPushed`, 640 nm block: `Power_640EditField` value clamped to
+  `app.allLasers(3).maxPower` (was 20 mW); the three `ChangePowerObis(app.allLasers(3).serialPort,
+  reference_power, 50)` (CW start-of-tile power, imaging power, and the temporary CW mode for
+  autofocus inside Analog) use `maxPower` instead of 50. Nothing else in the Analog code changed:
+  the Analog power matrix still maps mW to volts with `calib_P/calib_V` (max 5 V); the `0, 50`
+  (power off) calls are unchanged.
+- `appModel.mat` / `document.xml` same text by script (4 replacements), 60 blocks verbatim, diff
+  of `document.xml` = only these 5 lines, zip entry order kept.
+- Backup: `_archive/MMcodeOrcaV2/LightSheetControl_before_maxpower640.mlapp`,
+  `_archive/docs/PROGRESS_LOG_before_maxpower640.md`, `_archive/docs/V5_app_guide_before_maxpower640.md`.
+- Checks: checkcode 310 -> 310.
+- **Not tested on the microscope.**
+
+---
+
+## 2026-12-06: laser power cap = the laser's own max power (was fixed 30 / 20 mW)
+
+Request (Fengyi): 30 mW is too conservative, 730 nm needs more; use the laser's max power.
+
+- New `OBISgeneral/MaxPowerObis.m`: sends `SOUR:POW:LIM:HIGH?` (W), reads the value and the
+  `OK`, returns mW; on no number (`ERR-...`, timeout) it warns and returns the fallback.
+- `init_hardware.m`: after the four laser structs, `allLasers(k).maxPower = MaxPowerObis(port, 30)`
+  for every OBIS laser and prints `<nm> nm laser: max power <x> mW`. The fixed `maxPower = 30`
+  lines stay as fallback.
+- `LightSheetControl.mlapp`: `LaserPowerValueChanged` no longer cuts at 30 (only < 0 -> 0);
+  `ChangePowerObis` clamps each laser to its `maxPower`. `startimagealltilesButtonPushed`:
+  488 / 561 / 730 clamp to `app.allLasers(k).maxPower` (was 20 / 20 / 30) and their
+  `ChangePowerObis(..., reference_power, 50)` use `maxPower` instead of 50. **640 nm block not
+  changed** (still 20 mW, cap 50; 640 Analog rule): ask Fengyi before changing it.
+- `appModel.mat` and `document.xml` edited with the same text by script (10 replacements);
+  60 blocks verbatim in `document.xml`; zip entry order kept. Another session edited the same
+  `.mlapp` at the same time (bug 17, `existingImagingData`); this edit was made on top of it,
+  both changes are in the file.
+- Backup: `_archive/MMcodeOrcaV2/LightSheetControl_before_maxpower.mlapp` (also without the
+  bug 17 edit), `_archive/MMcodeOrcaV2/init_hardware_before_maxpower.m`,
+  `_archive/docs/PROGRESS_LOG_before_maxpower.md`, `_archive/docs/V5_app_guide_before_maxpower.md`.
+- Checks: checkcode app 310 -> 310, `init_hardware.m` 1 -> 1, `MaxPowerObis.m` 0.
+- **Not tested on the microscope.** At start-up, check the printed max power of each laser.
+
+---
+
+## 2026-12-06: "Folder not empty" warning before imaging (bug 17)
+
+Request (Fengyi): fix bug 17 first: warn when the save folder is not empty (bug 16 not now).
+
+- New `selfmade/existingImagingData.m`: lists what an earlier run left at the top level of
+  the folder: folders `488nm` / `561nm` / `640nm` / `730nm`, 640 Analog folders `power*_exp*`,
+  files `imaging_params_*.xlsx` (top level only, fast also on Z:; {} for a missing folder).
+- `LightSheetControl.mlapp`, `startimagealltilesButtonPushed`: right after the "choose at
+  least one color" check (before the AFG commands, the Excel file and the freeze), 14 lines: if
+  `existingImagingData(app.dirname)` is not empty, `questdlg` "Folder not empty" lists up to 8
+  names and asks "Image into this folder anyway?"; **Cancel** (default, also the window's ×)
+  stops with a line in the log, **Continue anyway** images as before (e.g. to redo a run on
+  purpose). Nothing else changed; 640 nm Analog code not touched.
+- `appModel.mat` and `document.xml` edited with the same text by script; 59 callbacks +
+  editable section verbatim; only this callback changed (1262 -> 1276 lines); `document.xml`
+  diff = these 14 lines; zip entry order kept (.NET). The maxPower edit of the other session
+  (entry above) was then made on top of this file; checked after it: 60 blocks verbatim, both
+  changes present.
+- Same change on branch `matlab-r2019a` (same `.mlapp` file, `existingImagingData.m` copied).
+- Backup: `_archive/MMcodeOrcaV2/LightSheetControl_before_folderwarn.mlapp` (both repos),
+  `_archive/docs/V5_app_guide_before_nextsample_check.md`, `_archive/docs/PROGRESS_LOG_before_nextsample_check.md`.
+- Checks: checkcode app 310 -> 310 (R2026b), 292 -> 292 (R2019a, branch); `existingImagingData.m`
+  0 (both). Helper test (R2026b and R2019a): empty folder, unrelated files only, missing folder,
+  "" -> nothing; folder with `488nm`, `power5_exp20`, `imaging_params_...xlsx` -> all three
+  listed; dialog text printed. Not run: the app itself (needs the hardware).
+- **Not tested on the microscope.** Check: a used folder gives the question, a new folder does not.
+
+---
+
+## 2026-12-06: check: can the next sample be imaged right after a run? (docs only)
+
+Request (Fengyi): after one sample is finished, can the next one be imaged directly? The very
+first version got stuck when imaging twice in a row; are there potential bugs now?
+
+- Read `startimagealltilesButtonPushed` (start, end, `catch`, 640 nm Analog block),
+  `createscanpatterncenterButtonPushed`, `ResetImagingButtonPushed`,
+  `ImagesavingdirectoryButtonPushed`, `EnableCamButtonPushed` and `applyLayout` `startChecked`.
+- Fine for a second run: the Live View is closed and the camera sequence stopped at the start;
+  every tile restarts the camera sequence with INTERNAL trigger; the normal end and Cancel turn
+  the lasers off, stop the camera, switch the AFG outputs off and return the stage; `onCleanup`
+  unfreezes the window also after an error; a new scan pattern clears all tile data (start / end,
+  skip, tile focus).
+- Found, added to `V5_app_guide.md` 6.1: bug 16 (error during 640 nm Analog: laser and camera
+  trigger not restored; work-around Stop Analog) and bug 17 (same save folder: two samples mixed;
+  work-around a new folder per sample). Known bug 6 (progress window stays open after an error)
+  also shows up on the next run (the old window stays, its Cancel does nothing).
+- No code changed. Backup: `_archive/docs/V5_app_guide_before_nextsample_check.md`,
+  `_archive/docs/PROGRESS_LOG_before_nextsample_check.md`.
+- **Not tested on the microscope** (code reading only).
+
+---
+
 ## 2026-12-04: log line per tile (layers imaged, start / end time)
 
 Request (Fengyi): the log should give, for every tile, the number of layers really imaged (not
