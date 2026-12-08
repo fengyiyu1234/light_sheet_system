@@ -72,6 +72,13 @@ MMcodeOrcaV2/
     shannonEntropy.m                  legacy wentropy(x,'shannon') for the Entropy autofocus (no Wavelet Toolbox needed)
     initializeMicroManager.m          load the Micro-Manager 2.0 core + config -> mmc
     reportHardwarePorts.m             check which COM port each laser / motor / filter wheel is on (warns only)
+    existingImagingData.m             output of an earlier run in the save folder ("Folder not empty" question)
+    waitForReconnect.m                imaging error: lasers off, test the devices every minute for 10 min
+    imagingSafeState.m                shutter closed, lasers off, 640 nm Analog off, camera stopped (used by the above)
+    probeHardware.m                   do stage, camera, lasers, lens motors and DAQ answer? (used by the above)
+    imagingProgress.m                 one line per color / tile done in <folder>\imaging_progress.csv
+    readImagingProgress.m             tiles / colors done in a folder (imaging_progress.csv, else the log)
+    resumeImaging.m                   Resume imaging button: image the tiles of an interrupted run not done yet
 AfgCode/          Tektronix AFG3022 (afg) + Siglent SDG1022X (afg2): connect, DC, ramp
 OBISgeneral/      OBIS laser: init, on/off, set/check power, disconnect
 FilterWheel/      detection filter wheel: init, get/set position

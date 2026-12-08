@@ -174,13 +174,41 @@ Shift/Ctrl/Alt or with the focus in a field / drop-down / the tile table):
         start..end): moves the stage, runs `dynamic_focus` every `focus_count` slices, snaps
         the image, and writes a TIFF
      5. fills the rest of the global z range with zero images so every tile's stack has the same length
+   - (2026-12-08) writes `imaging_progress.csv` in the save folder (`imagingProgress.m`): a `start`
+     line with the name of the xlsx, one `done` line per color of a tile when all its layers are
+     taken and zero-filled, `all,done` / `all,skipped` per tile, `lost` / `stopped` / `cancelled`
+     / `finished` events
+   - (2026-12-08) **lost connection**: an error of any device on a tile (e.g. `Error in device
+     "ZStage:Z:32": Serial command failed`), a failed snap or (640 nm Analog) an image that does not
+     arrive within 2 s no longer stops the run at once. `waitForReconnect` closes the shutter (DAQ),
+     turns all lasers off (640 nm Analog: AFG2 off, laser back to CW but off; camera internal
+     trigger) and tests the devices (`probeHardware`: stages, camera, lasers, lens motors, DAQ) after
+     5 s, then every minute, for 10 min. When they answer, the tile is imaged again: the colors already
+     done on it are skipped (`colorDone`), the color that was running is imaged again from its first
+     layer (same file names, overwritten). No answer in 10 min, Cancel, or a 6th loss on the same
+     tile: the run stops as before. `[retry]` lines in the log
    - at the end, turns the lasers off, returns the stage to the start position, and appends the total time to the xlsx
+5. (2026-12-08) **Resume imaging** (button left of Start imaging all tiles, `resumeImaging.m`): for a
+   run that stopped anyway. Set the Image saving directory to the folder of that run and press it.
+   It errors if the folder has no `imaging_params_*.xlsx`; it reads which tiles / colors are done from
+   `imaging_progress.csv` (runs before 2026-12-08: from the `[tile]` lines of the log, tile level
+   only) and shows a dialog (Cancel is the default) with the tiles to image and every window
+   parameter that differs from the xlsx. **Resume imaging** puts the parameters of the xlsx into the
+   window (tile list, colors, z step, powers, exposures, autofocus, 640 nm mode, offset / HDPR / AFG
+   tables; not the AFG offsets, which the xlsx does not hold) and runs Start imaging all tiles with
+   `app.resumeState`: done tiles are not touched (no blank images written again), done colors of the
+   interrupted tile are skipped, no "Folder not empty" question, no new xlsx (`resume` line in the
+   csv). The global z grid is that of the whole tile list, so the file names match the first part.
+   The sample and the stage must not have been moved or re-homed in between.
 
 Output layout:
 
 ```
 <dir>/<color>/<X>/<X>_<Z>/<X>_<Z>_<Y>.tiff        X,Z,Y = round(pos+30000)*10, zero-padded to 6 digits
 <dir>/power<P>_exp<E>/640nm/...                   (640 nm analog mode: one tree per power x exposure)
+<dir>/imaging_params_<timestamp>.xlsx             parameters of each run (not written by a resume)
+<dir>/imaging_progress.csv                        progress of the runs (2026-12-08; Resume imaging reads it)
+<dir>/matlab_log_<timestamp>.txt                  command-window log
 ```
 
 ## 4. Autofocus (`dynamic_focus`)
@@ -231,12 +259,15 @@ microscope). Priority: **High** = wrong hardware state or lost/misplaced data,
 | 13 | Low | `startimagealltilesButtonPushed` | imaging writes the shutter voltage directly (`[4,…]` / `[0,…]`) without updating `app.Shutterstate1` / `ShutterButton.Value`; galvo sliders/◀▶, Reset galvo, path table edit, wavelength change and Light Path resend `app.Shutterstate1` (found 2026-11-06). The Paint part was fixed 2026-11-06. Imaging is left unchanged on purpose (Fengyi, 2026-11-06) | After an imaging run the shutter is closed while the Shutter button may still show open; the next galvo move / wavelength change / Enable Camera opens it again (which is what Fengyi wants: the shutter is normally open) |
 | 14 | Low / ? | `UpButtonPushed` (Paint up) | only Up sets the camera exposure to 40 ms before the new image; Down/Left/Right keep the current exposure (found 2026-11-21) | After a Paint move up the exposure is 40 ms, not the value in the window; the Paint tiles may differ in brightness (may be intentional; ask before changing) |
 | 15 | Low | `startimagealltilesButtonPushed` (autofocus count) | `focus_count = round(AF step / z step)`; if the AF step is less than half the z step it is 0 and `mod(i, 0) == 0` is never true (found 2026-12-02) | No autofocus at all, without a message. Layout v3 shows a red hint under "AF every" in that case; the imaging code is unchanged |
-| 16 | Med | `startimagealltilesButtonPushed`, outer `catch` (640 nm Analog mode) | an error during the Analog 640 block jumps to `catch`, which only turns the lasers off: the 640 nm laser stays in external analog modulation (`SOURce:AM:EXTernal ANALog`) and the camera stays on `TRIGGER SOURCE = EXTERNAL`; the normal end and Cancel do restore both (found 2026-12-06, by reading the code) | Next run: each tile sets the camera back to INTERNAL, but a 640 nm **Serial** run gets a laser that ignores the set power (dark / wrong 640 images); Live View waits for external triggers (camera timeout). Work-around: press **Stop Analog** after such an error. The Analog code is unchanged (rule 7) |
 
 ### 6.2 Fixed or disabled
 
 | Where | Problem | Status |
 |---|---|---|
+| `startimagealltilesButtonPushed`, outer `catch` (640 nm Analog mode; was open bug 16) | an error during the Analog 640 block jumped to `catch`, which only turned the lasers off: the 640 nm laser stayed in external analog modulation and the camera on `TRIGGER SOURCE = EXTERNAL` (found 2026-12-06) | Fixed 2026-12-08 (approved by Fengyi): the `catch` also runs `imagingSafeState` (640 nm laser back to internal CW and left off, AFG2 outputs off, camera internal trigger); the retry after a lost connection does the same (also on main; not tested on the microscope) |
+| `startimagealltilesButtonPushed` (lost connection; 2026-12-08, sample FW_74T7, `ZStage:Z:32` serial error on tile 28 of 32) | one `try` around the whole run: any device error (even a momentary serial glitch) stopped all remaining tiles; the rest had to be imaged with a hand-made script | Fixed 2026-12-08: retry per tile (lasers off, device test after 5 s then every minute for 10 min, the interrupted color again, done colors skipped; `waitForReconnect.m`) and the **Resume imaging** button (`resumeImaging.m`, `imaging_progress.csv`) (also on main; not tested on the microscope) |
+| `startimagealltilesButtonPushed`, snap `catch` of all four colors (found 2026-12-08) | a failed `snapImage` / `imwrite` only printed "Error capturing ... image" and counted the layer; the zero-fill then wrote a blank image in its place, so the data were lost without notice | Fixed 2026-12-08: the error is passed on (lasers off, wait for the connection, the color is imaged again) (also on main; not tested on the microscope) |
+| `startimagealltilesButtonPushed`, 640 nm Analog read-out (found 2026-12-08) | `if getRemainingImageCount() > 0` skipped a power x exposure image that had not arrived, without a message; the zero-fill wrote a blank instead | Fixed 2026-12-08 (approved by Fengyi): waits up to 2 s for the image, then raises an error (lasers off, the 640 nm color is imaged again) (also on main; not tested on the microscope) |
 | `startimagealltilesButtonPushed`, outer `catch` (was open bug 6) | `exist('app.waitbar','var')` and `exist('app.wait_status','var')` are always false, so after an imaging error the progress window stayed open with only Cancel (which does nothing then), and it was not clear that imaging had stopped (2026-12-08, sample FW_74T7, ZStage serial error on tile 28) | Fixed 2026-12-08: the `catch` deletes `app.waitbar` as at the normal end and shows `uialert` "Imaging stopped with an error on tile N of M. The lasers are off." with the error message (also on branch `matlab-r2019a`; not tested on the microscope) |
 | `logTileTime` / `startimagealltilesButtonPushed` (found 2026-12-08) | after an error or Cancel the `[tile]` log line showed the *planned* layer count ("456 layers imaged") although only a few layers were taken | Fixed 2026-12-08: `tile_log.img0` = image counter at the tile start; on error / Cancel the line reads "stopped after N of M layers x colors (planned ...)" with N from `images_done_counter` (also on branch `matlab-r2019a`; not tested on the microscope) |
 | `startimagealltilesButtonPushed` (save folder; found 2026-12-06 as open bug 17) | the run did not check whether the folder already held images of an earlier run; the zero-fill writes a blank only `if ~exist(file)`, and the folder only changes with Image saving directory or Reset Imaging. Next sample in the same folder: same-name images overwritten, the others stay, old images stay where blanks belong, so two samples were mixed | Fixed 2026-12-06 (also on main): before imaging, `selfmade/existingImagingData.m` looks at the top level of the folder (`488nm`/`561nm`/`640nm`/`730nm`, `power*_exp*`, `imaging_params_*.xlsx`); if any is there, a "Folder not empty" question lists them, **Cancel** (default) stops, **Continue anyway** images into it as before (not tested on the microscope) |
