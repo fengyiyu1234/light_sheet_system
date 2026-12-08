@@ -6,6 +6,95 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-08: Imaging survives a lost connection (retry per color); Resume imaging button
+
+Request (Fengyi, after FW_74T7 stopped on tile 28/32 with `Error in device "ZStage:Z:32": Serial
+command failed`): a connection is usually lost only for a moment, so an error must not stop the run
+at once: lasers off, try to reconnect for 10 min (every minute), then image the interrupted tile
+again, skipping the colors already done on it. A failed snap also triggers this. Plus a Resume
+imaging button (left of Start, protected against a wrong click, error if the folder has no
+parameter file) that images only what is not done yet, into the same folder; progress in a new
+`imaging_progress.csv`. Fengyi approved the changes inside the 640 nm Analog block (rule 7): skip
+640 when done, a failed snap is an error, a missing Analog image is an error, and the error
+handler resets the 640 nm laser / camera (bug 16).
+
+- `startimagealltilesButtonPushed` (only this callback and the property block changed; 30
+  replacements by script, each found once in `document.xml` and `appModel.mat`):
+  - the body of each tile is in `while true / try ... catch tile_err` (body not re-indented).
+    `colorDone(1..4)` per tile: the four `if app.W...CheckBox.Value == 1` lines get
+    `&& ~colorDone(k)`; a color is done after all its layers are taken and zero-filled (not after
+    Cancel). On an error: csv `lost` line, `waitForReconnect`, then the tile again (done colors
+    skipped, the running color from its first layer, same file names overwritten);
+    `images_done_counter` goes back to the value after the last done color. Stops (rethrow -> the
+    old error handling) on Cancel, after 10 min without connection, or at the 6th loss on one tile.
+  - snap `catch` of 488/561/640/730: `rethrow` after its message (was: message, layer counted,
+    blank image written later by the zero-fill).
+  - 640 nm Analog read-out: waits up to 2 s for each power x exposure image, else
+    `error('LightSheet:analogImageMissing', ...)` (was: skipped silently). Waveform, power mapping,
+    AFG and laser set-up of the Analog code unchanged.
+  - outer `catch`: also `imagingSafeState` (640 nm laser back to CW and off, AFG2 off, camera
+    internal trigger: open bug 16), csv `stopped`; the error alert says Resume imaging images the rest.
+  - resume: new public property `app.resumeState` (set by `resumeImaging`), read and cleared at the
+    start. With it: no "Folder not empty" question, no new xlsx, done tiles passed over (`[tile] tile
+    k/N: done before the resume, not imaged`, no blank images rewritten), done colors skipped,
+    progress total = what is left.
+  - `imaging_progress.csv`: `start` (with the xlsx name) / `resume`, `done` per color and per tile
+    (`all`), `skipped`, `lost`, `stopped`, `cancelled`, `finished`.
+- New `selfmade/` files: `waitForReconnect.m` (safe state; device test after 5 s, then every 60 s
+  until 10 min after the error; progress window text; `[retry]` log lines; Cancel works),
+  `imagingSafeState.m` (shutter closed via DAQ first, all lasers off, 640 Analog: AFG2 off and laser
+  CW but off, camera stopped; every step its own try), `probeHardware.m` (stages, camera,
+  `SOUR:AM:STAT OFF` answered by each laser, `1TP?` of both lens motors, DAQ; the filter wheel and
+  the AFGs do not answer and are not tested), `imagingProgress.m`, `readImagingProgress.m` (csv; no
+  csv: the `[tile]` lines of the log after the last "start image all tiles" of this folder, tile
+  level only), `resumeImaging.m`.
+- `applyLayout.m`: Resume imaging button between Reset and Start (run bar 4 columns, Start
+  unchanged), normal (not accent) colour, icon `resume`. On the branch the icon mask is in
+  `iconMasks.m` (drawn in MATLAB from the SVG path; the same method reproduces the browser mask of
+  `play` within 1.4 %). The button only checks and asks: errors (nothing started) for no save
+  folder, no `imaging_params_*.xlsx`, no progress (csv or log), tile counts that do not match,
+  nothing left; else `uiconfirm` (Cancel is default and Esc) with run, tiles done / to image, colors
+  done on the interrupted tile, and the window parameters that differ from the xlsx. "Resume
+  imaging" loads tile list, colors, z step, powers, exposures, autofocus, 640 mode, offset / HDPR /
+  AFG tables from the xlsx (AFG offsets are not in the xlsx: current values) and starts imaging.
+- README (selfmade list), V5 guide sections 3 (lost connection, Resume, output files) and 6 (three
+  new fixed rows; bug 16 moved to fixed).
+- Backup: `_archive/MMcodeOrcaV2/LightSheetControl_before_reconnect.mlapp`,
+  `_archive/MMcodeOrcaV2/selfmade/applyLayout_before_reconnect.m`, `_archive/README_before_reconnect.md`,
+  `_archive/docs/PROGRESS_LOG_before_reconnect.md`, `_archive/docs/V5_app_guide_before_reconnect.md`
+  (both repos); branch also `_archive/MMcodeOrcaV2/selfmade/iconMasks_before_reconnect.m`.
+- Checks: checkcode app 310 -> 329 (R2026b) / 292 -> 305 (R2019a): new lines only: "'tile_index'
+  is also the name of a property" (as the old lines), "value might be unused" for `tile_img_ok` /
+  `colorDone(4)` (checkcode does not see the use in the `catch`), "changes size" (`where_lost`);
+  in R2026b also 3 "might not be aligned" on old unchanged `try ... catch; end` lines of
+  `SvAFG2ButtonPushed`, only when the `.mlapp` is checked (not the same code as `.m`). New files and
+  `applyLayout.m` / `iconMasks.m`: 0 (both releases). 61 of 61 code blocks verbatim in
+  `document.xml`; zip entry order kept; the `.mlapp` is byte-identical on both branches.
+- Offline tests (openAppOffline + a test-only fake Micro-Manager core that loses the ZStage;
+  3 x 1 tiles, tile 3 skipped, 4 colors, z grid 4 layers):
+  - stage lost 3 s during 561 nm of tile 1 (R2026b and R2019a): lasers off, test 1 after 5 s OK,
+    561 imaged again (488 not), run finished; every folder 4 files (3 images + 1 blank), tile 3
+    all blank; csv as expected.
+  - 640 nm Analog only, an image missing on tile 1 (R2026b): error after 2 s, retry, 640 imaged
+    again, run finished; both power folders complete.
+  - stage lost for good during 640 nm of tile 2 (R2026b): 11 tests over 10 min, then stopped (csv
+    `stopped`); Resume imaging (dialog answered by a test stand-in, `uiconfirm` cannot block in
+    `matlab -batch`) on a fresh window: parameters loaded from the xlsx, tile 1 and 488/561 of
+    tile 2 untouched (file times), 640/730 of tile 2 imaged, blanks of tile 3 written, no new xlsx.
+  - stage lost again on every retry (R2026b and R2019a): stopped at the 6th loss on tile 1 through
+    the outer `catch` (with `imagingSafeState`); Resume (R2019a) kept 488 of tile 1 and imaged the rest.
+  - Resume messages: no xlsx, xlsx but no progress, no save folder, all done: message only.
+  - `readImagingProgress` on `X:\Fengyi\EGFR\GSX\FW_74T7` (no csv, log): tiles 1-27 done (the
+    resume run of this morning was still imaging 28-32), parameter file of that run found.
+- Same change on branch `matlab-r2019a` (same `.mlapp`, same new files; `applyLayout.m` and
+  `iconMasks.m` edited on the branch).
+- **Not tested on the microscope.** On the microscope: watch the first `[retry]` lines in the log;
+  if the device test fails although the devices work (e.g. a laser that does not answer
+  `SOUR:AM:STAT OFF`), the run stops after 10 min as before. Note: the `[tile]` line of a tile
+  that was partly done before a resume still says "x 4 colors" (only the line, not the images).
+
+---
+
 ## 2026-12-08: After an imaging error the progress window closes; tile log counts the layers really taken
 
 Request (Fengyi): fix the two bugs found when sample FW_74T7 (`X:\Fengyi\EGFR\GSX\FW_74T7`,

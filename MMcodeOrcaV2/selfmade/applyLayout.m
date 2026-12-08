@@ -562,14 +562,23 @@ app.KeyStatusLabel = uilabel(g, 'Text', 'Keys: J/K depth, 1-6 Z step, S/E start/
 app.KeyStatusLabel.Layout.Row = 4;
 
 %% column 2, bottom: Reset / Start imaging (moved out of Acquisition, 2026-12-02)
-r = uigridlayout(S.cols(2), [1 3], 'ColumnWidth', {100, '1x', 200}, 'RowHeight', {34}, ...
+r = uigridlayout(S.cols(2), [1 4], 'ColumnWidth', {100, '1x', 150, 200}, 'RowHeight', {34}, ...
     'Padding', [7 0 7 0], 'ColumnSpacing', 6);
 r.Layout.Row = 3;
 S.grids(end+1) = r;
 S.runBar = r;
 put(app.ResetImagingButton, r, 1, 1);
 S = ico(S, app.ResetImagingButton, 'reset', 'Reset the imaging run', 'Reset');
-put(app.startimagealltilesButton, r, 1, 3);
+% (2026-12-08) Resume imaging (selfmade/resumeImaging.m): the tiles of an interrupted run
+% that are not done yet. Not an accent button (not mistaken for Start); it only opens a
+% dialog with Cancel as default, and errors if the folder has no imaging_params_*.xlsx.
+b = uibutton(r, 'ButtonPushedFcn', @(~, ~) resumeImaging(app));
+b.Layout.Row = 1;
+b.Layout.Column = 3;
+S = ico(S, b, 'resume', ['Resume an interrupted run in the save folder: images only the tiles ', ...
+    '(and colors) not done yet, with the parameters of its imaging_params file. Asks first.'], ...
+    'Resume imaging', 16);
+put(app.startimagealltilesButton, r, 1, 4);
 app.startimagealltilesButton.FontWeight = 'bold';
 S.accentButtons(end+1) = app.startimagealltilesButton;
 S = ico(S, app.startimagealltilesButton, 'play', 'Image all tiles (z-stacks, all checked colors)', ...
@@ -857,6 +866,7 @@ switch name
     case 'pin',       p = '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>';
     case 'skip',      p = '<path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/>';
     case 'play',      p = '<path d="M6 4l14 8-14 8z"/>';
+    case 'resume',    p = '<path d="M5 4v16"/><path d="M9 4l12 8-12 8z"/>';
     case 'stop',      p = '<rect x="5" y="5" width="14" height="14" rx="2"/>';
     case 'check',     p = '<path d="M20 6L9 17l-5-5"/>';
     case 'tostart',   p = '<path d="M5 3h14"/><path d="M12 21V7"/><path d="M7 12l5-5 5 5"/>';
