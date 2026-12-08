@@ -6,6 +6,57 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-08: Save + next keeps the depth step
+
+Request (Fengyi): after Save + next (button or `N` key) the Z (depth) step must not be reset; keep
+the value.
+
+- `selfmade/shortcutKeys.m`: `newTileStep = ''` (was `'1mm'`). `saveAndNextTile` in the `.mlapp`
+  already skips the step change when `newTileStep` is empty, so the `.mlapp` is unchanged.
+- `docs/V5_app_guide.md` key table (`N` row) updated. Not a bug, so section 6 unchanged.
+- Backups: `_archive/MMcodeOrcaV2/selfmade/shortcutKeys_before_keepstep.m`,
+  `_archive/docs/V5_app_guide_before_keepstep.md`, `_archive/docs/PROGRESS_LOG_before_keepstep.md`.
+- Checks: checkcode 0 warnings; `shortcutKeys('')` returns an empty `newTileStep` (R2026b).
+  Synced to branch `matlab-r2019a` (worktree `D:\LightSheet\light_sheet_fengyi_r2019a`; same
+  `shortcutKeys.m`, guide row and log entry there; checkcode 0 warnings in R2019a).
+  The user guide (R2019a version, Claude doc and `docs/user_guide/`) still says "Z step set to
+  1 mm" for Save + next (row 23): not updated yet (Fengyi: leave the guide for now). Not tested on
+  the microscope.
+
+---
+
+## 2026-12-08: User guide for lab members (button reference, R2019a version)
+
+Request (Fengyi): the UI differs a lot from the V5 app described in the lab's Google Doc
+"Light Sheet & COMBINE Instructions"; write a guidance for lab members that says what each button
+does, in English, with screenshots (real parameters not needed), as a shared document people can
+comment on; written for the **R2019a version** (branch `matlab-r2019a`, worktree
+`D:\LightSheet\light_sheet_fengyi_r2019a`).
+
+- New `docs/user_guide/`: `LightSheetControl_user_guide.html` (source), `.docx` (made from the HTML
+  with Word, pictures embedded; for upload to Google Drive -> Open with Google Docs), `img/g0..g7_*.png`
+  (whole window with the 7 areas numbered, then one crop per area with numbered badges),
+  `tools/` (`take_shots.m`: R2019a, `openAppOffline`, demo 3 x 3 pattern, screen capture with
+  `java.awt.Robot` since R2019a has no `exportapp`; `annotate.m`: badges, R2026b; two shims
+  `questdlg.m` (answers Yes) and `getXYZposition.m` (FakeDevice has no `getXYStagePosition`),
+  only for the screenshots, never on the path). Content: start-up, overview, one table per area
+  (top bar, Acquisition, Live channel, Beam alignment, Tile pattern, Tile Z & focus, run bar),
+  Focus editor, keys, step-by-step workflow (replaces sections 4-6 of the Google Doc), lost
+  connection / Resume / Stop Analog, output files, old V5 button -> new place.
+- The Google Drive connector has no write scope, so no Google Doc was made. At Fengyi's request the
+  shared copy is a **Claude doc** (comments, sharing in claude.ai):
+  https://claude.ai/artifact/4kTNFraWM1QnTha8QY5GuD . From now on that doc is the version people
+  read and comment on; the HTML / `.docx` here are the offline copy of 2026-12-08 (not updated
+  automatically). `docs/user_guide/` is not committed (Fengyi): added to `.gitignore`
+  (backup `_archive/gitignore_before_user_guide`), so it exists only on this PC. Start-up path in
+  the guide kept as the R2019a worktree (Fengyi: "路径先这样写"); Checkpts row: "Leave it at 5".
+- No code changed. Backup: `_archive/docs/PROGRESS_LOG_before_user_guide.md`.
+- Checks: screenshots taken offline in R2019a (no hardware); `.docx` has 8 embedded pictures,
+  17 pages. Button descriptions checked against `applyLayout.m` (branch) and the callbacks in
+  `document.xml`. Not tested on the microscope (documentation only).
+
+---
+
 ## 2026-12-08: Imaging survives a lost connection (retry per color); Resume imaging button
 
 Request (Fengyi, after FW_74T7 stopped on tile 28/32 with `Error in device "ZStage:Z:32": Serial

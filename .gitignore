@@ -35,3 +35,6 @@ desktop.ini
 
 # Command-window logs written by the app at start-up (startLog)
 logs/
+
+# User guide working files (the shared copy is the Claude doc; see PROGRESS_LOG 2026-12-08)
+docs/user_guide/
