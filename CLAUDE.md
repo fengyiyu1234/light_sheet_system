@@ -45,6 +45,10 @@ project memory; Claude Code's own memory is per machine and per path and is usua
    single CDATA block of `document.xml` (LF line endings), re-zip keeping the entry order.
    Verify every block appears verbatim in `document.xml`; read the XML as UTF-8
    (`fopen(...,'r','n','UTF-8')`), since `fileread` mis-decodes `µ` and gives false mismatches.
+   Save `appModel.mat` only with R2026b, also for branch `matlab-r2019a` (the `.mlapp` is the
+   same on both branches: make the change on main, then copy the file to the branch and run
+   checkcode there in R2019a). R2019a `-batch` cannot load the App Designer objects in it
+   ("Its class cannot be found") and a re-save drops them (204 KB -> 123 KB, 2026-12-08).
 3. UI controls (adding/removing buttons) must be done by the user in App Designer Design View;
    write the needed steps as a TODO instead.
 4. After every change, add an entry at the top of `docs/PROGRESS_LOG.md` in the same format:

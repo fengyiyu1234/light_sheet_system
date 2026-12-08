@@ -6,6 +6,43 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-08: After an imaging error the progress window closes; tile log counts the layers really taken
+
+Request (Fengyi): fix the two bugs found when sample FW_74T7 (`X:\Fengyi\EGFR\GSX\FW_74T7`,
+branch `matlab-r2019a`) stopped on tile 28/32 with `Error in device "ZStage:Z:32": Serial
+command failed` (in `getXYZposition`). The run had stopped correctly (camera stopped, lasers off),
+but the progress window stayed open with only Cancel, and the log said "456 layers imaged".
+
+- `startimagealltilesButtonPushed`, outer `catch` (open bug 6): `exist('app.waitbar','var')` is
+  always false, so the window was never closed. Now `app.waitbar` is deleted as at the normal end
+  (`app.waitbar = []`) and `uialert` on the main window says "Imaging stopped with an error on
+  tile N of M. The lasers are off." with the error message (max 400 characters), inside `try`.
+- `[tile]` log line on error / Cancel: `tile_log` gets `img0` (= `images_done_counter` at the tile
+  start) and `done`; the error and Cancel paths set `done = images_done_counter - img0`, and
+  `logTileTime` then writes "tile 28/32: stopped after 26 of 1824 layers x colors (planned 456
+  layers x 4 colors (488/561/640/730)), ...". A tile that ends normally logs as before. The counter
+  counts one per layer and color (as the progress bar); the 640 nm Analog code is not changed.
+- Resuming FW_74T7 (no code change): `X:\Fengyi\resume_from_tile.m` marks tiles 1..27 as skip in
+  the running app (start/end kept, the global z grid kept by extending tile 28 by 113 layers) and
+  `X:\Fengyi\restore_tiles.m` restores the list. The run went back into the same folder: all 27
+  tile folders x 4 colors were checked to hold the 744 grid names, so no blank image is written.
+- `appModel.mat` / `document.xml` same text by script (5 replacements, each found once), 60 of 60
+  blocks verbatim, `document.xml` identical on both branches, zip entry order kept.
+- Same change on both branches (main and `matlab-r2019a`). The two files were byte-identical
+  before and are again: the branch gets the file made on main (R2026b). Re-saving
+  `appModel.mat` with R2019a in `-batch` warned "Its class cannot be found" and shrank it from
+  204 KB to 123 KB (App Designer objects dropped), so that version was not kept.
+- Backup: `_archive/MMcodeOrcaV2/LightSheetControl_before_errorwindow.mlapp`,
+  `_archive/docs/PROGRESS_LOG_before_errorwindow.md`, `_archive/docs/V5_app_guide_before_errorwindow.md`
+  (both repos).
+- Checks: checkcode 310 -> 310 (R2026b, main), 292 -> 292 (R2019a, branch). The new log line and
+  alert text were formatted offline in R2019a.
+- V5 guide section 6: bug 6 moved to "Fixed"; the log count bug added there as fixed.
+- CLAUDE.md rule 2: save `appModel.mat` only with R2026b (backup `_archive/CLAUDE_before_r2019asave.md`).
+- **Not tested on the microscope.**
+
+---
+
 ## 2026-12-06: Save offset button in the colour of Start imaging all tiles
 
 Request (Fengyi): give the Save offset button the same colour as Start imaging all tiles.
