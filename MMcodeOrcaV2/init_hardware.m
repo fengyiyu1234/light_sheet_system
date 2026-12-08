@@ -113,15 +113,15 @@ avilableLasers = [1 1 1 1]; % [488, 561, 640, 730]
 portObis488nm = 'COM4';
 portObis561nm = 'COM5';
 portObis640nm = 'COM6';
-portObis730nm = 'COM11';
+portObis730nm = 'COM8';
 
-portASI = 'COM7';   % ASI Tiger USB interface; must also match the Micro-Manager cfg
-portDet = 'COM8';   % Detection lens, FTDI serial FT2NGGPM
-portExt1 = 'COM9';  % Excitation lens, FTDI serial FT2S54LQ
-portFWDet = 'COM10'; % Detection filter wheel, FTDI serial A907VLKT
+portASI   = 'COM13';   % ? configuration_03132026.cfg ? ASI ???
+portDet   = 'COM15';  % Detection lens
+portExt1  = 'COM7';   % Excitation lens
+portFWDet = 'COM11';  % Detection filter wheel
 %portExt2 = 'COM19';
-microManagerFolder = 'C:\Program Files\Micro-Manager-2.0';
-pathToCfgFile = fullfile(microManagerFolder, 'configuration_11172026.cfg');
+microManagerFolder = 'C:\Program Files\Micro-Manager-1.4';
+pathToCfgFile = fullfile(microManagerFolder, 'configuration_03132026.cfg');
 
 % Prints Assigned / Detected / Status for every port; only warns, never stops.
 % Must run before the ports are opened below.
@@ -137,7 +137,7 @@ objectiveMag = 10;
 
 % Parameters for MicroManager
 % (Micro-Manager 1.4 on the old PC: [mmc] = InitiateHardware(pathToCfgFile);)
-mmc = initializeMicroManager(microManagerFolder, pathToCfgFile);
+[mmc] = InitiateHardware(pathToCfgFile);
 cameraLabel = 'HamamatsuHam_DCAM';
 stageLabel = 'XYStage';
 
