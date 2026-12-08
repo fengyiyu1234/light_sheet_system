@@ -44,7 +44,7 @@ hint = { ...
     'Depth step:  1=1mm 2=500 3=200 4=100 5=50 6=10um'; ...
     'S save start   E save end   N save tile + next tile'};
 
-newTileStep = '1mm';
+newTileStep = '';   % (2026-12-08) keep the depth step after Save + next (was '1mm')
 
 action = '';
 i = find(strcmp(map(:, 1), key), 1);

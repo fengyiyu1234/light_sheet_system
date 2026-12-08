@@ -6,6 +6,23 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-08: Save + next keeps the depth step
+
+Request (Fengyi): after Save + next (button or `N` key) the Z (depth) step must not be reset; keep
+the value. Same change as on `main`, synced to this branch at Fengyi's request.
+
+- `selfmade/shortcutKeys.m`: `newTileStep = ''` (was `'1mm'`); file now identical to `main`.
+  `saveAndNextTile` in the `.mlapp` already skips the step change when `newTileStep` is empty, so
+  the `.mlapp` is unchanged.
+- `docs/V5_app_guide.md` key table (`N` row) updated. Not a bug, so section 6 unchanged.
+- Backups (this worktree): `_archive/MMcodeOrcaV2/selfmade/shortcutKeys_before_keepstep.m`,
+  `_archive/docs/V5_app_guide_before_keepstep.md`, `_archive/docs/PROGRESS_LOG_before_keepstep.md`.
+- Checks (R2019a): checkcode 0 warnings; `shortcutKeys('')` returns an empty `newTileStep`.
+- User guide (Claude doc, `docs/user_guide/` on `main`) still says "Z step set to 1 mm" for
+  Save + next (row 23): not updated yet (Fengyi: leave the guide for now). Not tested on the microscope.
+
+---
+
 ## 2026-12-08: Imaging survives a lost connection (retry per color); Resume imaging button
 
 Request (Fengyi, after FW_74T7 stopped on tile 28/32 with `Error in device "ZStage:Z:32": Serial

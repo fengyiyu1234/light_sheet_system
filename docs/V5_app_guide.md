@@ -101,7 +101,7 @@ Shift/Ctrl/Alt or with the focus in a field / drop-down / the tile table):
 | `E` | left | **save** next to end, = `saveButton_4Pushed` (end must be > start + 5 µm, else the old message) |
 | `J` | right | Close to camera (`Button_5Pushed`, Y − step; at the Min Z limit: beep, no move). Since 2026-12-02: with Paint on, beep and "NOT moved: Paint is on" (the depth buttons are greyed then too) |
 | `K` | right | Away from camera (`Button_6Pushed`, Y + step). Since 2026-12-02: blocked with Paint on, as `J` |
-| `N` | right | **save checkpoints** for this tile, then move to the next tile (as move to tile + 1) and set the depth step to 1 mm. Refused (beep) unless both start and end were saved on this tile (`startSavedTile` / `endSavedTile`, set by the save buttons and S/E; reset by create scan pattern and import tiles), so the previous tile's values left in the fields are not saved by mistake. On the last tile: saves and stays |
+| `N` | right | **save checkpoints** for this tile, then move to the next tile (as move to tile + 1). The depth step stays as it is (until 2026-12-08 it was set to 1 mm; `newTileStep` in `shortcutKeys.m`, '' = keep). Refused (beep) unless both start and end were saved on this tile (`startSavedTile` / `endSavedTile`, set by the save buttons and S/E; reset by create scan pattern and import tiles), so the previous tile's values left in the fields are not saved by mistake. On the last tile: saves and stays |
 
 - Result of every shortcut: in the **Live View title** (`Live View | tile 5/32 | step 200um | Y … |
   start … | end … | <result>`; start/end show `-` until saved on this tile), in the bold status line
