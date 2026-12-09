@@ -6,6 +6,43 @@ so they exist only on the disk where the edit was made.
 
 ---
 
+## 2026-12-09: Parameter file: all parameters in one sheet `Summary`; empty Sheet1-3 removed
+
+Request (Fengyi): the parameter file of FF_74T10 seemed to have no z step and no AF distance.
+They were there (sheet `8_Settings`: Z Stack Step 8 um, AutoFocus Step 2000 um), but last of 16
+sheets, behind `Tiles` / `Grid` / `FocusSegments` (the sheets are added in code order) and after
+three empty `Sheet1-3`. Fengyi: move it, delete the empty sheets, and put all parameters in one sheet.
+
+- New `selfmade/paramSummary.m`: reads every sheet of an `imaging_params_*.xlsx` back and writes them
+  one below the other (title line `>> <what>  [sheet <name>]` each) into sheet `Summary`; order:
+  Settings, power/exposure, offset, HDPR, AFG, Grid, Tiles, slices / start / end / skipped grids,
+  10_Focus, FocusSegments, 9_TotalTime, then any other sheet. Run again, it rebuilds `Summary`.
+  Works on old parameter files too (`paramSummary(file)` with `selfmade` on the path).
+  The other sheets stay: Resume imaging and load tiles read them by name.
+- New `selfmade/tidyParamWorkbook.m`: deletes / reorders sheets by editing the xlsx XML directly
+  (no Excel): empty `SheetN` always removed; sheet order now Summary, 1_Offset, 2_HDPR, 3_AFG,
+  4_ImageParams, 8_Settings, then the rest; Summary is the sheet shown on opening.
+- `startimagealltilesButtonPushed` (2 inserts, each found once in `document.xml` and `appModel.mat`):
+  `paramSummary(param_filename)` after "Parameters saved to", and again after `9_TotalTime` is
+  written; each in its own try/catch (only a message on failure, imaging goes on). Resume writes
+  no parameter file, so nothing changes there.
+- `README.md` file list and `docs/V5_app_guide.md` (start imaging, parameter file) updated. Not a bug,
+  so section 6 unchanged.
+- Backups: `_archive/MMcodeOrcaV2/LightSheetControl_before_paramsummary.mlapp`,
+  `_archive/docs/PROGRESS_LOG_before_paramsummary.md`, `_archive/docs/V5_app_guide_before_paramsummary.md`,
+  `_archive/README_before_paramsummary.md`.
+- Checks: `appModel.mat` saved with R2026b; all 59 callbacks + editable section verbatim in
+  `document.xml`; zip entry order kept. checkcode `.mlapp` 329 warnings, same as before (only 3
+  "not aligned" line numbers shifted by +12); both helpers 0 warnings (R2026b and R2019a).
+  Copies of the FF_74T10 parameter file: R2026b and R2019a (R2019a writes through Excel) give
+  Summary first, Sheet1-3 gone, `readTileList` and `8_Settings` read back fine, rerun after adding
+  `9_TotalTime` works; Excel opens the files (Summary active). Found while testing and fixed: in R2019a
+  `ismissing` is true for text with a space, and Excel reads text starting with `=` as a formula.
+  Synced to branch `matlab-r2019a` (worktree: `.mlapp`, both helpers; checkcode `.mlapp` 305, was 306
+  only because of the backup's file name). Not tested on the microscope.
+
+---
+
 ## 2026-12-08: Save + next keeps the depth step
 
 Request (Fengyi): after Save + next (button or `N` key) the Z (depth) step must not be reset; keep

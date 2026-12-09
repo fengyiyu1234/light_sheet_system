@@ -159,6 +159,8 @@ Shift/Ctrl/Alt or with the focus in a field / drop-down / the tile table):
    - writes `imaging_params_<timestamp>.xlsx` (offsets, HDPR, AFG, powers, start/end/slice grids, settings,
      and since 2026-11-20 sheet `10_Focus`: Tile, Color, From_um, To_um, DetLens_mm, Source = tile/default
      for every imaged tile and selected color)
+     Since 2026-12-09 the first sheet is `Summary` (all other sheets one below the other; `paramSummary`,
+     rebuilt after `9_TotalTime`), empty Sheet1-3 are removed and `8_Settings` follows `4_ImageParams`.
    - for each tile, then each selected color:
      1. switches lasers off, sets the galvo offset and filter wheel, waits 6 s
      2. moves the stage to the tile and its first depth
