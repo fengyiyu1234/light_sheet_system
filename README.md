@@ -52,6 +52,8 @@ MMcodeOrcaV2/
     tileFocusOf.m                     per-tile detection lens focus of one tile (NaN = default)
     tileTableData.m                   rows of the tile table in panel 3 (start/end + focus per color)
     focusSheetRows.m                  sheet 10_Focus of imaging_params_*.xlsx
+    paramSummary.m                    sheet Summary of imaging_params_*.xlsx (all parameters in one sheet)
+    tidyParamWorkbook.m               remove / reorder sheets of an xlsx without Excel
     tileFocusOps.m                    depth-segment focus operations of one tile (Focus editor)
     focusAtDepth.m                    focus used at one depth (segment > tile > default)
     focusSegments.m                   focus of one tile/color over start..end, as segments
